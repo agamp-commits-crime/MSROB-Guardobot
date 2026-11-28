@@ -8,7 +8,7 @@
       <visual name="museum_visual">
         <geometry>
           <mesh>
-            <uri>model://museum/meshes/museum.dae</uri>
+            <uri>model://museum/meshes/Museum2.dae</uri>
           </mesh>
         </geometry>
       </visual>
@@ -16,7 +16,7 @@
       <collision name="museum_collision">
         <geometry>
           <mesh>
-            <uri>model://museum/meshes/museum.dae</uri>
+            <uri>model://museum/meshes/Museum2collisionfr.dae</uri>
           </mesh>
         </geometry>
       </collision>
