@@ -30,6 +30,9 @@ ALT NICHT MEHR AKTUELL
 - Yaw: 0.0 rad
 
 Die Z-Koordinate muss passend zum verwendeten TurtleBot4-Modell bestimmt werden.
+Die Werte sind zusätzlich in `config/spawn_positions.yaml` dokumentiert.
+
+Die Startposition wurde noch nicht mit dem tatsächlichen Roboter getestet.
 ## Kommandos Käfig bewegen
 
 ros2 topic pub --once \
@@ -42,9 +45,7 @@ ros2 topic pub --once \
 std_msgs/msg/Float64 "{data: 0.0}"
 zum wieder anheben
 ROS integration und Verbindung mit Senksignal fehlen noch, sowie die anderen Käfige.
-Die Werte sind zusätzlich in `config/spawn_positions.yaml` dokumentiert.
 
-Die Startposition wurde noch nicht mit dem tatsächlichen Roboter getestet.
 
 ## Projektstruktur
 
