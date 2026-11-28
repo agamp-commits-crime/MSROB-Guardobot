@@ -24,13 +24,24 @@ Das Skript setzt den benötigten Gazebo-Modellpfad und startet die Museumswelt.
 ## Startposition des Roboters
 
 Vorgesehene Startkoordinaten:
-
+ALT NICHT MEHR AKTUELL
 - X: 3.5933 m
 - Y: -1.7835 m
 - Yaw: 0.0 rad
 
 Die Z-Koordinate muss passend zum verwendeten TurtleBot4-Modell bestimmt werden.
+## Kommandos Käfig bewegen
 
+ros2 topic pub --once \
+/model/security_cage_01/joint/cage_joint/0/cmd_pos \
+std_msgs/msg/Float64 "{data: -4.8}"
+ist zum absenken auf gewünschte Position 
+
+ros2 topic pub --once \
+/model/security_cage_01/joint/cage_joint/0/cmd_pos \
+std_msgs/msg/Float64 "{data: 0.0}"
+zum wieder anheben
+ROS integration und Verbindung mit Senksignal fehlen noch, sowie die anderen Käfige.
 Die Werte sind zusätzlich in `config/spawn_positions.yaml` dokumentiert.
 
 Die Startposition wurde noch nicht mit dem tatsächlichen Roboter getestet.
