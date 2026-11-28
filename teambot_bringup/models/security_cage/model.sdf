@@ -1,0 +1,146 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <model name="security_cage">
+
+    <static>false</static>
+
+    <link name="cage_link">
+<gravity>false</gravity>
+
+<inertial>
+  <mass>10.0</mass>
+  <inertia>
+    <ixx>2.0</ixx>
+    <iyy>2.0</iyy>
+    <izz>2.5</izz>
+    <ixy>0.0</ixy>
+    <ixz>0.0</ixz>
+    <iyz>0.0</iyz>
+  </inertia>
+</inertial>
+      <visual name="cage_visual">
+        <geometry>
+          <mesh>
+            <uri>model://security_cage/meshes/MuseumKaefigf.dae</uri>
+          </mesh>
+        </geometry>
+      </visual>
+
+      <!-- Collision geometry -->
+
+      <collision name="wall_01">
+        <pose>0.48 0 0.25 0 0 0</pose>
+        <geometry>
+          <box><size>0.03 0.27 0.5</size></box>
+        </geometry>
+      </collision>
+
+      <collision name="wall_02">
+        <pose>0.4157 0.24 0.25 0 0 0.5236</pose>
+        <geometry>
+          <box><size>0.03 0.27 0.5</size></box>
+        </geometry>
+      </collision>
+
+      <collision name="wall_03">
+        <pose>0.24 0.4157 0.25 0 0 1.0472</pose>
+        <geometry>
+          <box><size>0.03 0.27 0.5</size></box>
+        </geometry>
+      </collision>
+
+      <collision name="wall_04">
+        <pose>0 0.48 0.25 0 0 1.5708</pose>
+        <geometry>
+          <box><size>0.03 0.27 0.5</size></box>
+        </geometry>
+      </collision>
+
+      <collision name="wall_05">
+        <pose>-0.24 0.4157 0.25 0 0 2.0944</pose>
+        <geometry>
+          <box><size>0.03 0.27 0.5</size></box>
+        </geometry>
+      </collision>
+
+      <collision name="wall_06">
+        <pose>-0.4157 0.24 0.25 0 0 2.6180</pose>
+        <geometry>
+          <box><size>0.03 0.27 0.5</size></box>
+        </geometry>
+      </collision>
+
+      <collision name="wall_07">
+        <pose>-0.48 0 0.25 0 0 3.1416</pose>
+        <geometry>
+          <box><size>0.03 0.27 0.5</size></box>
+        </geometry>
+      </collision>
+
+      <collision name="wall_08">
+        <pose>-0.4157 -0.24 0.25 0 0 3.6652</pose>
+        <geometry>
+          <box><size>0.03 0.27 0.5</size></box>
+        </geometry>
+      </collision>
+
+      <collision name="wall_09">
+        <pose>-0.24 -0.4157 0.25 0 0 4.1888</pose>
+        <geometry>
+          <box><size>0.03 0.27 0.5</size></box>
+        </geometry>
+      </collision>
+
+      <collision name="wall_10">
+        <pose>0 -0.48 0.25 0 0 4.7124</pose>
+        <geometry>
+          <box><size>0.03 0.27 0.5</size></box>
+        </geometry>
+      </collision>
+
+      <collision name="wall_11">
+        <pose>0.24 -0.4157 0.25 0 0 5.2360</pose>
+        <geometry>
+          <box><size>0.03 0.27 0.5</size></box>
+        </geometry>
+      </collision>
+
+      <collision name="wall_12">
+        <pose>0.4157 -0.24 0.25 0 0 5.7596</pose>
+        <geometry>
+          <box><size>0.03 0.27 0.5</size></box>
+        </geometry>
+      </collision>
+
+    </link>
+<!-- Vertical sliding joint -->
+
+<joint name="cage_joint" type="prismatic">
+  <parent>world</parent>
+  <child>cage_link</child>
+
+  <axis>
+    <xyz>0 0 1</xyz>
+    <limit>
+      <lower>-4.8</lower>
+      <upper>0.0</upper>
+      <effort>1000</effort>
+      <velocity>0.5</velocity>
+    </limit>
+  </axis>
+</joint>
+
+<!-- Position controller -->
+
+<plugin
+  filename="gz-sim-joint-position-controller-system"
+  name="gz::sim::systems::JointPositionController">
+
+  <joint_name>cage_joint</joint_name>
+  <initial_position>0.0</initial_position>
+  <use_velocity_commands>true</use_velocity_commands>
+  <cmd_max>0.5</cmd_max>
+
+</plugin>
+  </model>
+</sdf>
