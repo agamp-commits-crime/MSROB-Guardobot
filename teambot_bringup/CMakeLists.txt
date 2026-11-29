@@ -23,6 +23,9 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 endif()
 
-install(DIRECTORY launch rviz worlds models DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY launch rviz worlds models config maps DESTINATION share/${PROJECT_NAME})
+
+# Hilfsskripte, aufrufbar mit "ros2 run teambot_bringup <skript>"
+install(PROGRAMS scripts/save_map.sh scripts/set_initial_pose.sh DESTINATION lib/${PROJECT_NAME})
 
 ament_package()

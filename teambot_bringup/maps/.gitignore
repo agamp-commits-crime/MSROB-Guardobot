@@ -1,0 +1,7 @@
+# Archivkopien alter Runden bleiben lokal, ins Repo kommt nur die aktuelle Karte museum_map.*
+archiv/
+# Zwischendateien von save_map.sh
+.neu_*
+# Pose-Graph von SLAM Toolbox: gross, für Nav2/AMCL nicht nötig
+*.posegraph
+*.data
