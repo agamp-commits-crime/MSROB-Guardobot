@@ -1,0 +1,20 @@
+exhibit_publisher:
+  ros__parameters:
+    use_sim_time: true
+    frame_id: map
+
+    # Spawn-Position des TB4 in der Welt (= Nullpunkt der map)
+    spawn_x: 13.38
+    spawn_y: -7.11
+    spawn_yaw: 0.0
+
+    # Exponate (Weltkoordinaten aus museum_world.sdf)
+    ids:     ["museum_vase_01", "museum_vase_02"]
+    classes: ["vase", "vase"]
+    x:       [18.14, 13.7586]
+    y:       [-7.538, -2.303]
+    z:       [0.2, 0.2]
+
+    # Wert je Klasse (liest auch die Missionslogik)
+    class_names:  ["vase", "statue", "painting"]
+    class_values: [100, 80, 60]
