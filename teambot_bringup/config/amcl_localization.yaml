@@ -1,0 +1,82 @@
+# Lokalisierung auf der gespeicherten Museumskarte: Nav2 Map Server + AMCL
+#
+# Basis: turtlebot4_navigation/config/localization.yaml (Jazzy).
+# Alles, was davon abweicht, ist mit "# ANGEPASST:" begründet.
+#
+# TF-Kette während der Navigation:
+#   map --(AMCL)--> odom --(Gazebo, odom_base_tf_bridge)--> base_link --(robot_state_publisher)--> Sensoren
+#
+# Wichtig: SLAM Toolbox veröffentlicht ebenfalls map -> odom. Darum nie
+# mapping.launch.py und localization.launch.py gleichzeitig laufen lassen.
+
+map_server:
+  ros__parameters:
+    # Wird von localization.launch.py überschrieben (Argument map:=...).
+    # Default dort: teambot_bringup/maps/museum_map.yaml
+    yaml_filename: ""
+    topic_name: map
+    frame_id: map
+
+amcl:
+  ros__parameters:
+    # --- Frames & Topics (gleiche Namen wie in slam_toolbox_mapping.yaml) ----
+    global_frame_id: "map"
+    odom_frame_id: "odom"
+    base_frame_id: "base_link"       # Wurzel des TB4 ist base_link (odom -> base_link); base_footprint hängt beim TB4 darunter
+    scan_topic: scan
+    map_topic: map
+    tf_broadcast: true               # AMCL veröffentlicht map -> odom
+    transform_tolerance: 1.0
+
+    # --- Initialpose ----------------------------------------------------------
+    # Der Ursprung der Karte (map-Frame) ist die Pose, an der das Mapping
+    # gestartet wurde = Standard-Spawnpunkt aus sim.launch.py
+    # (Gazebo-Welt x=13.38, y=-7.11, yaw=0). Startet der Roboter dort,
+    # ist die Initialpose (0, 0, 0). Überschreibbar mit den Launch-Argumenten
+    # initial_x, initial_y, initial_yaw oder zur Laufzeit über /initialpose.
+    set_initial_pose: true           # ANGEPASST (Default false): kein Klick in RViz nötig
+    initial_pose:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+      yaw: 0.0
+    always_reset_initial_pose: false
+    first_map_only: false            # neue Karte über /map_server/load_map wird übernommen
+
+    # --- Bewegungsmodell (Differentialantrieb) ------------------------------
+    robot_model_type: "nav2_amcl::DifferentialMotionModel"
+    alpha1: 0.2
+    alpha2: 0.2
+    alpha3: 0.2
+    alpha4: 0.2
+    alpha5: 0.2
+
+    # --- Lasermodell ----------------------------------------------------------
+    laser_model_type: "likelihood_field"
+    laser_max_range: 12.0            # ANGEPASST (TB4: 100.0): echte Reichweite des RPLIDAR A1,
+                                     # gleich wie max_laser_range beim Mapping
+    laser_min_range: -1.0            # -1: Minimum aus range_min des /scan-Topics
+    laser_likelihood_max_dist: 2.0
+    max_beams: 60
+    sigma_hit: 0.2
+    z_hit: 0.5
+    z_max: 0.05
+    z_rand: 0.5
+    z_short: 0.05
+    lambda_short: 0.1
+    do_beamskip: false
+    beam_skip_distance: 0.5
+    beam_skip_error_threshold: 0.9
+    beam_skip_threshold: 0.3
+
+    # --- Partikelfilter -------------------------------------------------------
+    max_particles: 2000
+    min_particles: 500
+    pf_err: 0.05
+    pf_z: 0.99
+    resample_interval: 1
+    recovery_alpha_fast: 0.0
+    recovery_alpha_slow: 0.0
+    update_min_a: 0.2
+    update_min_d: 0.25
+    save_pose_rate: 0.5
