@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <model name="stand08">
+
+    <static>true</static>
+
+    <link name="stand_link">
+
+      <!-- Visible model -->
+      <visual name="stand_visual">
+        <geometry>
+          <mesh>
+            <uri>model://stands/stand08/meshes/ArUcoStaender8.dae</uri>
+          </mesh>
+        </geometry>
+      </visual>
+
+      <!-- Collision geometry -->
+      <collision name="stand_collision">
+        <geometry>
+          <mesh>
+            <uri>model://stands/stand08/meshes/ArUcoStaender8.dae</uri>
+          </mesh>
+        </geometry>
+      </collision>
+
+    </link>
+
+  </model>
+</sdf>

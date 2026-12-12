@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <model name="banana">
+
+    <static>true</static>
+
+    <link name="base_link">
+
+      <!-- Visible model -->
+      <visual name="banana_visual">
+        <geometry>
+          <mesh>
+            <uri>model://banana/meshes/bananas_1k.dae</uri>
+            <scale>1.0 1.0 1.0</scale>
+          </mesh>
+        </geometry>
+      </visual>
+
+      <!-- Collision geometry -->
+      <collision name="banana_collision">
+        <geometry>
+          <mesh>
+            <uri>model://banana/meshes/bananas_1k.dae</uri>
+            <scale>1.0 1.0 1.0</scale>
+          </mesh>
+        </geometry>
+      </collision>
+
+    </link>
+
+  </model>
+</sdf>

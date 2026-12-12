@@ -1,0 +1,31 @@
+# Museum security cage bridges
+
+- ros_topic_name: "/museum/cage_01/cmd_pos"
+  gz_topic_name: "/model/security_cage_01/joint/cage_joint/0/cmd_pos"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  direction: ROS_TO_GZ
+
+- ros_topic_name: "/museum/cage_02/cmd_pos"
+  gz_topic_name: "/model/security_cage_02/joint/cage_joint/0/cmd_pos"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  direction: ROS_TO_GZ
+
+- ros_topic_name: "/museum/cage_03/cmd_pos"
+  gz_topic_name: "/model/security_cage_03/joint/cage_joint/0/cmd_pos"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  direction: ROS_TO_GZ
+
+- ros_topic_name: "/museum/cage_04/cmd_pos"
+  gz_topic_name: "/model/security_cage_04/joint/cage_joint/0/cmd_pos"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  direction: ROS_TO_GZ
+
+- ros_topic_name: "/museum/cage_05/cmd_pos"
+  gz_topic_name: "/model/security_cage_05/joint/cage_joint/0/cmd_pos"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  direction: ROS_TO_GZ

@@ -1,26 +1,32 @@
+
 <?xml version="1.0"?>
 <sdf version="1.9">
   <model name="museum">
+
     <static>true</static>
 
     <link name="building">
 
+      <!-- Visible museum model -->
       <visual name="museum_visual">
         <geometry>
           <mesh>
-            <uri>model://museum/meshes/Museum2.dae</uri>
+            <uri>model://museum/meshes/Museum3.dae</uri>
           </mesh>
         </geometry>
       </visual>
 
+      <!-- Simplified collision geometry -->
       <collision name="museum_collision">
         <geometry>
           <mesh>
-            <uri>model://museum/meshes/Museum2collisionfr.dae</uri>
+            <uri>model://museum/meshes/Museum3collision.dae</uri>
           </mesh>
         </geometry>
       </collision>
 
     </link>
+
   </model>
 </sdf>
+
