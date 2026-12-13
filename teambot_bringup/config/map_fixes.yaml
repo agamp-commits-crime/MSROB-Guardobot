@@ -1,0 +1,55 @@
+# Feste Hindernisse, die save_map.sh nach JEDEM Speichern in die Karte einträgt
+# (scripts/apply_map_fixes.py). Ersetzt das Nachbessern von Hand (früher
+# scripts/fix_piano.py für Museum2 – das Klavier gibt es in Museum3 nicht mehr).
+#
+# Warum: Die Karte soll alles zeigen, woran der Roboter wirklich anstößt.
+#  - Die fünf Ausstellungs-Podeste (1 x 1 m, 0,20 m hoch) sind nur knapp höher
+#    als das Lidar (ca. 0,19 m). Kippt der Roboter beim Fahren minimal, gehen
+#    Strahlen darüber hinweg, und sie fehlen stellenweise in der Karte.
+#  - Das Lidar sieht Museum3.dae, der Roboter stößt an Museum3collision.dae.
+#    Die Kollisionskörper der Säulenpaare sind ein Block über beide Säulen und
+#    bis zu 0,18 m größer als das, was das Lidar sieht.
+# Nav2 und der mission_controller (Anfahrpunkt mit Mindestabstand) brauchen
+# beides vollständig.
+#
+# Koordinaten: Gazebo-Welt (wie MUSEUM_INTERFACE.md), Meter / Radiant.
+# x/y = Mitte, sx/sy = Größe, yaw = Drehung um z. Umrechnung in den map-Frame
+# über den Spawnpunkt (= Nullpunkt der Karte). Werte am 13.12. aus den Meshes
+# ausgelesen. Ändert sich das Museum, diese Liste anpassen (oder MAP_FIXES=0).
+
+spawn: {x: 13.38, y: -7.11, yaw: 0.0}   # muss zu sim.launch.py passen
+
+boxes:
+  # --- Ausstellungs-Podeste aus Museum3.dae (Unterkante 0,0 m, Oberkante 0,2 m)
+  - {name: podest_1, x: 14.013, y: -2.011, sx: 1.0, sy: 1.0, yaw: 0.0}
+  - {name: podest_2, x: 21.387, y: -2.507, sx: 1.0, sy: 1.0, yaw: 0.0}
+  - {name: podest_3, x: 17.236, y: -8.421, sx: 1.0, sy: 1.0, yaw: 0.0}
+  - {name: podest_4, x: 4.510,  y: -8.421, sx: 1.0, sy: 1.0, yaw: 0.0}
+  - {name: podest_5, x: 7.169,  y: -2.507, sx: 1.0, sy: 1.0, yaw: 0.0}
+
+  # --- Kollisionskörper aus Museum3collision.dae in Roboterhöhe (ohne Boden;
+  #     die Podeste dort entsprechen den Einträgen oben)
+  - {name: Cube_014, x: 13.671, y: -8.764, sx: 1.626, sy: 1.455, yaw: 0.0000}   # Bank unten Mitte
+  - {name: Cube_019, x: 11.010, y: -7.337, sx: 0.657, sy: 0.635, yaw: 0.0000}   # Rundvitrine
+  - {name: Cube_016, x: 11.010, y: -5.507, sx: 0.657, sy: 0.635, yaw: 0.0000}   # Rundvitrine
+  - {name: Cube_018, x: 11.010, y: -3.699, sx: 0.657, sy: 0.635, yaw: 0.0000}   # Rundvitrine
+  - {name: Cube_021, x: 17.033, y: -5.507, sx: 0.657, sy: 0.635, yaw: 0.0000}   # Rundvitrine
+  - {name: Cube_020, x: 17.033, y: -3.699, sx: 0.657, sy: 0.635, yaw: 0.0000}   # Rundvitrine
+  - {name: Cube_030, x: 6.029, y: -8.931, sx: 0.507, sy: 1.255, yaw: 0.0000}   # Säulenpaar
+  - {name: Cube_029, x: 6.036, y: -2.052, sx: 0.507, sy: 1.255, yaw: 0.0000}   # Säulenpaar
+  - {name: Cube_023, x: 6.046, y: -5.550, sx: 0.507, sy: 1.246, yaw: 0.0000}   # Säulenpaar
+  - {name: Cube_022, x: 8.262, y: -5.515, sx: 0.507, sy: 1.246, yaw: 0.0000}   # Säulenpaar
+  - {name: Cube_027, x: 8.264, y: -8.917, sx: 0.507, sy: 1.255, yaw: 0.0000}   # Säulenpaar
+  - {name: Cube_028, x: 8.272, y: -2.037, sx: 0.507, sy: 1.255, yaw: 0.0000}   # Säulenpaar
+  - {name: Cube_026, x: 19.965, y: -8.917, sx: 0.507, sy: 1.255, yaw: 0.0000}   # Säulenpaar
+  - {name: Cube_024, x: 19.965, y: -5.514, sx: 0.507, sy: 1.255, yaw: 0.0000}   # Säulenpaar
+  - {name: Cube_025, x: 19.972, y: -2.037, sx: 0.507, sy: 1.255, yaw: 0.0000}   # Säulenpaar
+  - {name: Cube_015, x: 13.997, y: -4.934, sx: 1.875, sy: 2.079, yaw: 0.0000}   # Vitrine Mitte
+  - {name: Cube_006, x: 14.188, y: -0.774, sx: 6.487, sy: 0.124, yaw: 0.0000}   # Wand Erker
+  - {name: Cube_008, x: 3.947, y: -5.586, sx: 0.149, sy: 7.940, yaw: 0.0000}   # Wand links
+  - {name: Cube_007, x: 6.826, y: -1.948, sx: 6.486, sy: 0.124, yaw: 0.0000}   # Wand oben links
+  - {name: Cube_003, x: 20.131, y: -1.946, sx: 4.053, sy: 0.124, yaw: 0.0000}   # Wand oben rechts
+  - {name: Cube_002, x: 22.019, y: -5.586, sx: 0.149, sy: 7.940, yaw: 0.0000}   # Wand rechts
+  - {name: Cube_005, x: 11.742, y: -0.937, sx: 4.053, sy: 0.124, yaw: 0.5236}   # Wand schräg links
+  - {name: Cube_004, x: 16.335, y: -0.924, sx: 0.124, sy: 4.053, yaw: 1.0472}   # Wand schräg rechts
+  - {name: Cube, x: 13.000, y: -9.042, sx: 20.377, sy: 0.241, yaw: 0.0000}   # Wand unten

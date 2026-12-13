@@ -1,0 +1,44 @@
+# Automatische Kartierrunde (mapping.launch.py auto:=true, scripts/mapping_tour.py)
+#
+# Der Roboter fährt diese Wegpunkte mit Nav2 ab, während SLAM Toolbox kartiert,
+# kehrt zum Startpunkt zurück (Loop Closure, und AMCL kann danach dort starten)
+# und speichert die Karte mit save_map.sh.
+#
+# Die Runde führt an allen fünf Ausstellungsplätzen vorbei. Die Wegpunkte 1, 3, 5,
+# 7 und 9 liegen ca. 1 m vor dem ArUco-Ständer des Platzes, Blickrichtung zum
+# Marker. So kann aruco_detector (teambot_perception), wenn er parallel läuft,
+# schon in der Kartierrunde alle Marker im map-Frame erfassen.
+#
+# Geprüft gegen Museum3.dae / Museum3collision.dae (13.12.): jeder Wegpunkt hat
+# mindestens 0,5 m Abstand zum nächsten Hindernis, zwischen allen Wegpunkten gibt
+# es einen Weg mit mindestens 0,3 m Abstand. Runde gesamt ca. 39 m.
+
+mapping_tour:
+  ros__parameters:
+    # Spawnpunkt aus sim.launch.py = Nullpunkt der Karte (map-Frame)
+    spawn_x: 13.38
+    spawn_y: -7.11
+    spawn_yaw: 0.0
+
+    # Gazebo-Weltkoordinaten (wie MUSEUM_INTERFACE.md): je x [m], y [m], Blickrichtung [Grad]
+    waypoints: [
+      16.98, -6.96,  -90.0,   # 1  Platz 3: vor Ständer, Blick nach Süden
+      20.68, -6.51,   90.0,   # 2  rechts unten
+      20.38, -3.81,   50.0,   # 3  Platz 2: schräg vor Ständer (Säule im Weg)
+      18.08, -4.71,  180.0,   # 4  rechts Mitte
+      14.38, -3.36,   90.0,   # 5  Platz 1: vor Ständer, Blick nach Norden
+      11.38, -2.76,  180.0,   # 6  oben Mitte (Erker)
+       7.56, -3.91,   90.0,   # 7  Platz 5: vor Ständer, Blick nach Norden
+       4.88, -4.61,  -90.0,   # 8  links oben
+       6.08, -7.41, -153.0,   # 9  Platz 4: schräg vor Ständer
+       9.38, -7.71,    0.0,   # 10 unten links, dann zurück zum Start
+    ]
+    waypoint_names: ["Platz 3", "rechts unten", "Platz 2", "rechts Mitte", "Platz 1",
+                     "oben Mitte", "Platz 5", "links oben", "Platz 4", "unten links"]
+
+    return_to_start: true     # am Ende zum Nullpunkt der Karte (0, 0, 0) fahren
+    retry_failed: true        # nicht erreichte Wegpunkte am Ende einmal wiederholen
+    goal_timeout: 240.0       # s Echtzeit pro Wegpunkt (langsame Simulation!)
+    startup_timeout: 180.0    # s Echtzeit: Warten auf SLAM (TF) und Nav2
+    settle_time: 3.0          # s nach dem letzten Wegpunkt, bis gespeichert wird
+    save_map: true            # am Ende save_map.sh aufrufen
