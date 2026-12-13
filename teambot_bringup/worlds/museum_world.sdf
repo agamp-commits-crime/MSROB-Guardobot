@@ -15,6 +15,13 @@
       <specular>0.2 0.2 0.2 1</specular>
       <direction>-0.5 0.5 -1</direction>
     </light>
+<light name="fill_light" type="directional">
+  <pose>0 0 10 0 0 0</pose>
+  <cast_shadows>false</cast_shadows>
+  <diffuse>0.6 0.6 0.6 1</diffuse>
+  <specular>0.0 0.0 0.0 1</specular>
+  <direction>0.5 -0.5 -1</direction>
+</light>
     <include>
       <uri>model://security_cage</uri>
       <name>security_cage_01</name>
