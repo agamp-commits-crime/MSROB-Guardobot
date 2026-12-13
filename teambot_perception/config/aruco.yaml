@@ -1,0 +1,18 @@
+aruco_detector:
+  ros__parameters:
+    use_sim_time: true
+    target_frame: map
+    marker_size: 0.10
+    dictionary: DICT_4X4_50
+    max_distance: 3.0
+    min_detections: 3
+
+    # Staender N hat Marker-ID N (siehe random_spawn.py)
+    marker_ids:  [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    exhibit_ids: ["stand01", "stand02", "stand03", "stand04", "stand05",
+                  "stand06", "stand07", "stand08", "stand09"]
+    classes:     ["exhibit", "exhibit", "exhibit", "exhibit", "exhibit",
+                  "exhibit", "exhibit", "exhibit", "exhibit"]
+
+    class_names:  ["exhibit"]
+    class_values: [10]

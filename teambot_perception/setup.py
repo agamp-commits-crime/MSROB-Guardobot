@@ -25,7 +25,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'exhibit_publisher = teambot_perception.exhibit_publisher:main'
+            'exhibit_publisher = teambot_perception.exhibit_publisher:main',
+            'aruco_detector = teambot_perception.aruco_detector:main',
         ],
     },
 )
