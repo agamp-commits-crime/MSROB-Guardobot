@@ -345,3 +345,17 @@ ros2 service call /perception/reset std_srvs/srv/Trigger          # alles verges
 ```
 
 Das erste Bild jeder erkannten ID wird zur Kontrolle in `~/perception_snapshots/` gespeichert.
+
+## AI Tools
+
+### AI Tools – Perception
+
+Claude (Anthropic) was used to draft `aruco_detector.py` and to debug the TF extrapolation error
+(which led to the pending buffer with `tf_wait`). All code was tested in simulation: detected
+positions are within 10 cm of the known stand coordinates.
+
+Testing revealed issues the AI did not anticipate. Details of the museum geometry, such as an
+arch, were falsely interpreted as markers with IDs outside the valid range (e.g. 16, 17, 37).
+These were eliminated with an ID whitelist (0–9) and stricter detector parameters
+(`minMarkerPerimeterRate` 0.1, `errorCorrectionRate` 0.3). Claude also wrongly assumed that
+z-fighting caused two slots to go undetected. The real cause was insufficient lighting.
