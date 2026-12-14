@@ -238,6 +238,10 @@ Optionen: `NAV=0` nur kartieren, `STRATEGY=waypoints` feste Runde, `RVIZ=0` ohne
 
 ## 3D Model Sources and Credits
 
+To generate the ArUco markers the following site was used: 
+https://chev.me/arucogen/
+by Oleg Kalachev and Andrei Korigodski
+
 The following third-party 3D assets are used in the
 museum simulation.
 
