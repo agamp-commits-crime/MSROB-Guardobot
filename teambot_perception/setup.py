@@ -16,7 +16,7 @@ setup(
     zip_safe=True,
     maintainer='wojtek',
     maintainer_email='02jrsmjvvkn@privaterelay.appleid.com',
-    description='TODO: Package description',
+    description='ArUco marker detection for the Guardobot museum robot (exhibit positions in the map frame)',
     license='TODO: License declaration',
     extras_require={
         'test': [

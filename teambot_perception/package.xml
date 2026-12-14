@@ -3,7 +3,7 @@
 <package format="3">
   <name>teambot_perception</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>ArUco marker detection for the Guardobot museum robot (exhibit positions in the map frame)</description>
   <maintainer email="02jrsmjvvkn@privaterelay.appleid.com">wojtek</maintainer>
   <license>TODO: License declaration</license>
 

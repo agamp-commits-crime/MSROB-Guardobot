@@ -17,6 +17,37 @@ from vision_msgs.msg import Detection3D, Detection3DArray, ObjectHypothesisWithP
 from visualization_msgs.msg import Marker, MarkerArray
 
 
+def make_detector(dict_id, min_perimeter_rate, error_correction_rate):
+    """ArUco-Detektor fuer OpenCV < 4.7 (alte API) und >= 4.7 (ArucoDetector)."""
+    if hasattr(cv2.aruco, 'ArucoDetector'):
+        dictionary = cv2.aruco.getPredefinedDictionary(dict_id)
+        params = cv2.aruco.DetectorParameters()
+    else:
+        dictionary = cv2.aruco.Dictionary_get(dict_id)
+        params = cv2.aruco.DetectorParameters_create()
+    params.minMarkerPerimeterRate = min_perimeter_rate
+    params.errorCorrectionRate = error_correction_rate
+    if hasattr(cv2.aruco, 'ArucoDetector'):
+        detector = cv2.aruco.ArucoDetector(dictionary, params)
+        return detector.detectMarkers
+    return lambda gray: cv2.aruco.detectMarkers(gray, dictionary, parameters=params)
+
+
+def marker_positions(corners, size, K, D):
+    """Position jedes Markers relativ zur Kamera (N x 3, in m)."""
+    if hasattr(cv2.aruco, 'estimatePoseSingleMarkers'):
+        _, tvecs, _ = cv2.aruco.estimatePoseSingleMarkers(corners, size, K, D)
+        return tvecs.reshape(-1, 3)
+    h = size / 2.0
+    obj = np.array([[-h, h, 0], [h, h, 0], [h, -h, 0], [-h, -h, 0]], dtype=np.float32)
+    out = []
+    for c in corners:
+        _, _, t = cv2.solvePnP(obj, c.reshape(4, 2).astype(np.float32), K, D,
+                               flags=cv2.SOLVEPNP_IPPE_SQUARE)
+        out.append(t.reshape(3))
+    return np.array(out)
+
+
 class ArucoDetector(Node):
     """Erkennt ArUco-Marker, merkt sich ihre Position im map-Frame und
     veroeffentlicht die Liste im selben Format wie der Dummy-Publisher."""
@@ -44,10 +75,9 @@ class ArucoDetector(Node):
         self.values = dict(zip(self.plist('class_names'), self.plist('class_values')))
 
         name = self.get_parameter('dictionary').value
-        self.dictionary = cv2.aruco.Dictionary_get(getattr(cv2.aruco, name))
-        self.params = cv2.aruco.DetectorParameters_create()
-        self.params.minMarkerPerimeterRate = 0.1  # winzige Quadrate (Architektur) ignorieren
-        self.params.errorCorrectionRate = 0.3     # unklare Muster nicht zu falscher ID machen
+        # 0.1: winzige Quadrate (Architektur) ignorieren
+        # 0.3: unklare Muster nicht zu falscher ID machen
+        self.detect = make_detector(getattr(cv2.aruco, name), 0.1, 0.3)
 
         self.bridge = CvBridge()
         self.K = None
@@ -95,11 +125,11 @@ class ArucoDetector(Node):
             return
         img = self.bridge.imgmsg_to_cv2(msg, 'bgr8')
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        corners, ids, _ = cv2.aruco.detectMarkers(gray, self.dictionary, parameters=self.params)
+        corners, ids, _ = self.detect(gray)
 
         if ids is not None:
             size = self.get_parameter('marker_size').value
-            _, tvecs, _ = cv2.aruco.estimatePoseSingleMarkers(corners, size, self.K, self.D)
+            tvecs = marker_positions(corners, size, self.K, self.D)
             cv2.aruco.drawDetectedMarkers(img, corners, ids)
 
             if self.get_parameter('save_snapshots').value:

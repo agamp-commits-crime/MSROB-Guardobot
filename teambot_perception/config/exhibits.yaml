@@ -1,3 +1,5 @@
+# Nur Testmodus (dummy_perception:=true): feste Positionen, NICHT das Zufalls-Layout.
+# Im Normalbetrieb liefert aruco_detector die echten Positionen.
 exhibit_publisher:
   ros__parameters:
     use_sim_time: true
