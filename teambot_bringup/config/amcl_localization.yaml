@@ -1,49 +1,40 @@
-# Lokalisierung auf der gespeicherten Museumskarte: Nav2 Map Server + AMCL
+# Nav2 Map Server und AMCL für die gespeicherte Museumskarte.
+# Basis: turtlebot4_navigation/config/localization.yaml (Jazzy),
+# Abweichungen vom Standard sind kommentiert.
 #
-# Basis: turtlebot4_navigation/config/localization.yaml (Jazzy).
-# Alles, was davon abweicht, ist mit "# ANGEPASST:" begründet.
-#
-# TF-Kette während der Navigation:
-#   map --(AMCL)--> odom --(Gazebo, odom_base_tf_bridge)--> base_link --(robot_state_publisher)--> Sensoren
-#
-# Wichtig: SLAM Toolbox veröffentlicht ebenfalls map -> odom. Darum nie
-# mapping.launch.py und localization.launch.py gleichzeitig laufen lassen.
+# TF: map --(AMCL)--> odom --(Gazebo)--> base_link --(robot_state_publisher)--> Sensoren
+# SLAM Toolbox sendet ebenfalls map -> odom, also nie beides gleichzeitig starten.
 
 map_server:
   ros__parameters:
-    # Wird von localization.launch.py überschrieben (Argument map:=...).
-    # Default dort: teambot_bringup/maps/museum_map.yaml
+    # wird von localization.launch.py gesetzt (map:=...)
     yaml_filename: ""
     topic_name: map
     frame_id: map
 
 amcl:
   ros__parameters:
-    # --- Frames & Topics (gleiche Namen wie in slam_toolbox_mapping.yaml) ----
+    # Frames und Topics wie in slam_toolbox_mapping.yaml
     global_frame_id: "map"
     odom_frame_id: "odom"
-    base_frame_id: "base_link"       # Wurzel des TB4 ist base_link (odom -> base_link); base_footprint hängt beim TB4 darunter
+    base_frame_id: "base_link"
     scan_topic: scan
     map_topic: map
-    tf_broadcast: true               # AMCL veröffentlicht map -> odom
+    tf_broadcast: true
     transform_tolerance: 1.0
 
-    # --- Initialpose ----------------------------------------------------------
-    # Der Ursprung der Karte (map-Frame) ist die Pose, an der das Mapping
-    # gestartet wurde = Standard-Spawnpunkt aus sim.launch.py
-    # (Gazebo-Welt x=13.38, y=-7.11, yaw=0). Startet der Roboter dort,
-    # ist die Initialpose (0, 0, 0). Überschreibbar mit den Launch-Argumenten
-    # initial_x, initial_y, initial_yaw oder zur Laufzeit über /initialpose.
-    set_initial_pose: true           # ANGEPASST (Default false): kein Klick in RViz nötig
+    # Startpose: Der Nullpunkt der Karte ist der Spawnpunkt aus sim.launch.py
+    # (Gazebo x=13.38, y=-7.11). Überschreibbar mit initial_x/y/yaw oder /initialpose.
+    set_initial_pose: true           # Standard false; so ist kein Klick in RViz nötig
     initial_pose:
       x: 0.0
       y: 0.0
       z: 0.0
       yaw: 0.0
     always_reset_initial_pose: false
-    first_map_only: false            # neue Karte über /map_server/load_map wird übernommen
+    first_map_only: false            # neue Karte über /map_server/load_map übernehmen
 
-    # --- Bewegungsmodell (Differentialantrieb) ------------------------------
+    # Bewegungsmodell (Differentialantrieb)
     robot_model_type: "nav2_amcl::DifferentialMotionModel"
     alpha1: 0.2
     alpha2: 0.2
@@ -51,11 +42,10 @@ amcl:
     alpha4: 0.2
     alpha5: 0.2
 
-    # --- Lasermodell ----------------------------------------------------------
+    # Lasermodell
     laser_model_type: "likelihood_field"
-    laser_max_range: 12.0            # ANGEPASST (TB4: 100.0): echte Reichweite des RPLIDAR A1,
-                                     # gleich wie max_laser_range beim Mapping
-    laser_min_range: -1.0            # -1: Minimum aus range_min des /scan-Topics
+    laser_max_range: 12.0            # TB4-Vorlage 100.0; Reichweite des RPLIDAR A1
+    laser_min_range: -1.0            # -1 = range_min aus /scan
     laser_likelihood_max_dist: 2.0
     max_beams: 60
     sigma_hit: 0.2
@@ -69,7 +59,7 @@ amcl:
     beam_skip_error_threshold: 0.9
     beam_skip_threshold: 0.3
 
-    # --- Partikelfilter -------------------------------------------------------
+    # Partikelfilter
     max_particles: 2000
     min_particles: 500
     pf_err: 0.05

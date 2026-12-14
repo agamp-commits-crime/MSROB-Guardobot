@@ -1,44 +1,60 @@
-# Automatische Kartierrunde (mapping.launch.py auto:=true, scripts/mapping_tour.py)
+# Parameter der automatischen Kartierrunde (mapping.launch.py auto:=true).
 #
-# Der Roboter fährt diese Wegpunkte mit Nav2 ab, während SLAM Toolbox kartiert,
-# kehrt zum Startpunkt zurück (Loop Closure, und AMCL kann danach dort starten)
-# und speichert die Karte mit save_map.sh.
+# explore:    Der Roboter sucht sich die Ziele selbst (Frontier-Exploration).
+# waypoints:  Der Roboter fährt die festen Wegpunkte unten ab.
+# Danach fährt er zum Startpunkt zurück und speichert die Karte.
 #
-# Die Runde führt an allen fünf Ausstellungsplätzen vorbei. Die Wegpunkte 1, 3, 5,
-# 7 und 9 liegen ca. 1 m vor dem ArUco-Ständer des Platzes, Blickrichtung zum
-# Marker. So kann aruco_detector (teambot_perception), wenn er parallel läuft,
-# schon in der Kartierrunde alle Marker im map-Frame erfassen.
-#
-# Geprüft gegen Museum3.dae / Museum3collision.dae (13.12.): jeder Wegpunkt hat
-# mindestens 0,5 m Abstand zum nächsten Hindernis, zwischen allen Wegpunkten gibt
-# es einen Weg mit mindestens 0,3 m Abstand. Runde gesamt ca. 39 m.
+# Zahlen mit Dezimalpunkt schreiben (0.0 statt 0), sonst meldet ROS 2 einen Typfehler.
+# Zeiten in Sekunden Echtzeit; bei langsamer Simulation großzügig wählen.
 
 mapping_tour:
   ros__parameters:
-    # Spawnpunkt aus sim.launch.py = Nullpunkt der Karte (map-Frame)
+    strategy: "explore"       # wird vom Launch-Argument strategy:=... gesetzt
+
+    # Exploration
+    travel_clearance: 0.22    # m Mindestabstand zu Hindernissen beim Suchen (Roboterradius 0.19 m)
+    goal_clearance: 0.5       # m Abstand der Ziele zu Hindernissen; Podeste und Säulen
+                              # sieht das Lidar kleiner, als sie sind (map_fixes.yaml)
+    min_frontier_size: 0.5    # m, kürzere Frontiers werden ignoriert
+    gain_scale: 0.3           # Kosten = Weglänge - gain_scale * Frontierlänge
+    unknown_opening: 0.1      # m, schmalere unbekannte Streifen zählen nicht
+    blacklist_radius: 0.6     # m um angefahrene oder gescheiterte Frontiers
+    max_range_from_start: 0.0 # m, maximale Entfernung der Ziele vom Start (0.0 = keine Grenze)
+    replan_period: 2.0        # s, Prüfintervall, ob die aktuelle Frontier schon kartiert ist
+    progress_timeout: 30.0    # s ohne 10 cm Fortschritt, dann nächste Frontier
+    frontier_goal_timeout: 300.0  # s pro Frontier
+    max_explore_time: 3600.0  # s für die ganze Erkundung, danach wird trotzdem gespeichert
+    max_frontier_goals: 60
+    done_confirmations: 3     # so oft hintereinander keine Frontier, dann fertig
+
+    # Wegpunkte
+    # Spawnpunkt aus sim.launch.py = Nullpunkt der Karte, für die Umrechnung
     spawn_x: 13.38
     spawn_y: -7.11
     spawn_yaw: 0.0
 
-    # Gazebo-Weltkoordinaten (wie MUSEUM_INTERFACE.md): je x [m], y [m], Blickrichtung [Grad]
+    # Gazebo-Koordinaten: je x [m], y [m], Blickrichtung [Grad].
+    # Die Punkte vor den Ausstellungsplätzen liegen ca. 1 m vor dem ArUco-Ständer.
     waypoints: [
-      16.98, -6.96,  -90.0,   # 1  Platz 3: vor Ständer, Blick nach Süden
+      16.98, -6.96,  -90.0,   # 1  Platz 3
       20.68, -6.51,   90.0,   # 2  rechts unten
-      20.38, -3.81,   50.0,   # 3  Platz 2: schräg vor Ständer (Säule im Weg)
+      20.38, -3.81,   50.0,   # 3  Platz 2, schräg wegen der Säule
       18.08, -4.71,  180.0,   # 4  rechts Mitte
-      14.38, -3.36,   90.0,   # 5  Platz 1: vor Ständer, Blick nach Norden
+      14.38, -3.36,   90.0,   # 5  Platz 1
       11.38, -2.76,  180.0,   # 6  oben Mitte (Erker)
-       7.56, -3.91,   90.0,   # 7  Platz 5: vor Ständer, Blick nach Norden
+       7.56, -3.91,   90.0,   # 7  Platz 5
        4.88, -4.61,  -90.0,   # 8  links oben
-       6.08, -7.41, -153.0,   # 9  Platz 4: schräg vor Ständer
-       9.38, -7.71,    0.0,   # 10 unten links, dann zurück zum Start
+       6.08, -7.41, -153.0,   # 9  Platz 4, schräg
+       9.38, -7.71,    0.0,   # 10 unten links
     ]
     waypoint_names: ["Platz 3", "rechts unten", "Platz 2", "rechts Mitte", "Platz 1",
                      "oben Mitte", "Platz 5", "links oben", "Platz 4", "unten links"]
 
-    return_to_start: true     # am Ende zum Nullpunkt der Karte (0, 0, 0) fahren
-    retry_failed: true        # nicht erreichte Wegpunkte am Ende einmal wiederholen
-    goal_timeout: 240.0       # s Echtzeit pro Wegpunkt (langsame Simulation!)
-    startup_timeout: 180.0    # s Echtzeit: Warten auf SLAM (TF) und Nav2
-    settle_time: 3.0          # s nach dem letzten Wegpunkt, bis gespeichert wird
-    save_map: true            # am Ende save_map.sh aufrufen
+    retry_failed: true        # nicht erreichte Wegpunkte am Ende noch einmal versuchen
+    goal_timeout: 240.0       # s pro Wegpunkt und für die Rückfahrt zum Start
+
+    # Ende der Runde
+    return_to_start: true
+    startup_timeout: 180.0    # s Warten auf SLAM und Nav2
+    settle_time: 3.0          # s Pause vor dem Speichern
+    save_map: true

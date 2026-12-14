@@ -1,30 +1,18 @@
-"""Mapping mit SLAM Toolbox im Museum (Museum3, Stand 13.12.).
+"""Mapping mit SLAM Toolbox (Online-Async) im Museum.
 
-Startet (optional) die Simulation aus sim.launch.py und dazu SLAM Toolbox
-im Online-Async-Modus mit unseren eigenen Parametern.
+Von Hand kartieren:
+    ros2 launch teambot_bringup mapping.launch.py
+    Mit dem Teleop durch das Museum fahren, zum Startpunkt zurück, dann
+    ros2 run teambot_bringup save_map.sh
 
-Zwei Betriebsarten:
+Automatisch kartieren:
+    ros2 launch teambot_bringup mapping.launch.py auto:=true [strategy:=waypoints]
+    Startet zusätzlich Nav2 und mapping_tour.py. Der Roboter erkundet das Museum
+    (oder fährt die Wegpunkte ab), kehrt zum Start zurück und speichert die Karte.
+    shutdown_when_done:=true beendet danach das ganze Launch (für new_round.sh).
 
-  1) Von Hand kartieren (Standard, Exercise-2-Meilenstein):
-       ros2 launch teambot_bringup mapping.launch.py
-     Teleop-Fenster geht auf, Museum abfahren, zum Startpunkt zurück,
-     dann in einem zweiten Terminal:  ros2 run teambot_bringup save_map.sh
-
-  2) Automatische Kartierrunde (Extra-Schwierigkeit "jede Runde neu kartieren"):
-       ros2 launch teambot_bringup mapping.launch.py auto:=true
-     Zusätzlich laufen Nav2 (Parameter aus teambot_navigation) und
-     mapping_tour.py. Der Roboter fährt die Wegpunkte aus
-     config/mapping_tour.yaml ab (an allen fünf Ausstellungsplätzen vorbei),
-     kehrt zum Startpunkt zurück, speichert die Karte selbst und meldet
-     MAP_READY auf /mapping/status.
-     Mit shutdown_when_done:=true beendet sich danach das ganze Launch
-     (so nutzt es scripts/new_round.sh).
-
-Simulation läuft schon in einem anderen Terminal:  sim:=false
-  (dann wird sim.launch.py gar nicht geladen und current_layout.yaml
-  bleibt unverändert, siehe _simulation()).
-
-Nie gleichzeitig mit localization.launch.py: beide veröffentlichen map -> odom.
+Läuft die Simulation schon: sim:=false.
+Nicht zusammen mit localization.launch.py starten, beide senden map -> odom.
 """
 import os
 
@@ -47,15 +35,10 @@ def _true(context, name):
 
 
 def _simulation(context):
-    """sim.launch.py nur laden, wenn sim:=true.
+    """sim.launch.py nur bei sim:=true einbinden.
 
-    Wichtig seit dem Zufalls-Layout (random_spawn.py): sim.launch.py würfelt
-    die Ausstellung schon beim LADEN neu und überschreibt dabei
-    ~/.ros/museum/current_layout.yaml. Ein normales Include mit
-    IfCondition(sim) wird von ROS 2 Launch trotzdem geladen (beim Prüfen der
-    Launch-Argumente). Bei sim:=false passte die Layout-Datei dann nicht mehr
-    zur laufenden Simulation. Mit dieser Funktion wird die Datei bei
-    sim:=false gar nicht angefasst und bei sim:=true genau einmal erzeugt.
+    sim.launch.py würfelt das Layout schon beim Laden (current_layout.yaml).
+    Ein Include mit IfCondition würde trotzdem geladen, deshalb OpaqueFunction.
     """
     if not _true(context, 'sim'):
         return []
@@ -66,16 +49,14 @@ def _simulation(context):
         launch_arguments={
             'use_sim_time': LaunchConfiguration('use_sim_time'),
             'teleop': teleop,
-            # Achtung: In Jazzy gilt dieser Wert danach auch in DIESER Datei
-            # (Include ohne Scope). Darum heißt unser eigener Schalter 'map_rviz'.
-            # Ein GroupAction-Scope geht nicht: Er bricht die verzögerten
-            # Controller-Spawner im TB4-Spawn ('namespace' does not exist).
+            # Das Argument gilt ohne Scope auch in dieser Datei, daher heißt
+            # unser eigenes 'map_rviz'. GroupAction stört die TB4-Spawner.
             'rviz': 'false',
         }.items())]
 
 
 def _auto_tour(context):
-    """Nav2 + Wegpunkt-Runde, nur mit auto:=true."""
+    """Nav2 und mapping_tour.py, nur mit auto:=true."""
     if not _true(context, 'auto'):
         return []
 
@@ -89,8 +70,8 @@ def _auto_tour(context):
                 'auto:=true braucht Nav2-Parameter: teambot_navigation bauen '
                 'oder nav2_params:=<pfad/zu/nav2.yaml> angeben.')
 
-    # Nur die Nav2-Server, KEIN Map Server und KEIN AMCL: Die Karte (/map)
-    # und map -> odom kommen während der Runde von SLAM Toolbox.
+    # Nur die Nav2-Server ohne Map Server und AMCL, Karte und map -> odom
+    # kommen von SLAM Toolbox.
     nav2 = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('nav2_bringup'), 'launch', 'navigation_launch.py')),
@@ -108,6 +89,7 @@ def _auto_tour(context):
             'use_sim_time': _true(context, 'use_sim_time'),
             'map_name': LaunchConfiguration('map_name').perform(context),
             'map_dir': LaunchConfiguration('map_dir').perform(context),
+            'strategy': LaunchConfiguration('strategy').perform(context),
         }])
 
     actions = [nav2, tour]
@@ -125,9 +107,8 @@ def generate_launch_description():
 
     use_sim_time = LaunchConfiguration('use_sim_time')
 
-    # SLAM Toolbox ist in Jazzy ein Lifecycle-Node. Das offizielle Launch-File
-    # übernimmt configure/activate, deshalb binden wir es ein statt den Node
-    # selbst zu starten.
+    # SLAM Toolbox ist ein Lifecycle-Node, das mitgelieferte Launch-File
+    # übernimmt configure und activate.
     slam = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(slam_pkg, 'launch', 'online_async_launch.py')),
@@ -143,10 +124,8 @@ def generate_launch_description():
         parameters=[{'use_sim_time': use_sim_time}],
         condition=IfCondition(LaunchConfiguration('map_rviz')))
 
-    # Gleich wie in teambot_navigation/navigation.launch.py: Die Ladestation
-    # aus dem TB4-Spawn wird entfernt. So ist die Welt beim Kartieren dieselbe
-    # wie beim Navigieren, und Nav2 fährt in der Auto-Runde nicht in das Dock
-    # (das Lidar sieht es nicht, es ist zu niedrig). Ist es schon weg, passiert nichts.
+    # Ladestation entfernen wie in navigation.launch.py. Sie ist zu niedrig für
+    # das Lidar, Nav2 würde sonst hineinfahren.
     remove_dock = ExecuteProcess(
         cmd=['gz', 'service', '-s', '/world/museum_world/remove',
              '--reqtype', 'gz.msgs.Entity', '--reptype', 'gz.msgs.Boolean',
@@ -174,15 +153,19 @@ def generate_launch_description():
                         'gespawnt); mit sim:=false reicht 0.0'),
         DeclareLaunchArgument(
             'remove_dock', default_value='true',
-            description='Ladestation aus Gazebo entfernen (wie im Navigations-Launch)'),
+            description='Ladestation aus Gazebo entfernen'),
         DeclareLaunchArgument(
             'auto', default_value='false',
-            description='true: automatische Kartierrunde mit Nav2 und Wegpunkten, '
+            description='true: automatische Kartierrunde mit Nav2, '
                         'Karte wird am Ende selbst gespeichert'),
+        DeclareLaunchArgument(
+            'strategy', default_value='explore',
+            description='auto:=true: explore (Frontier-Exploration) oder '
+                        'waypoints (feste Wegpunkte aus tour_file)'),
         DeclareLaunchArgument(
             'tour_file',
             default_value=os.path.join(pkg, 'config', 'mapping_tour.yaml'),
-            description='Wegpunkte der Auto-Runde'),
+            description='Einstellungen und Wegpunkte der Auto-Runde'),
         DeclareLaunchArgument(
             'nav2_params', default_value='',
             description='Nav2-Parameter für auto:=true '
@@ -198,11 +181,9 @@ def generate_launch_description():
             description='auto:=true: nach dem Speichern das ganze Launch beenden'),
 
         OpaqueFunction(function=_simulation),
-        # Erst starten, wenn Roboter, TF und /scan da sind – sonst viele
-        # "Message Filter dropping message"-Warnungen am Anfang.
+        # SLAM erst starten, wenn Roboter, TF und /scan da sind.
         TimerAction(period=LaunchConfiguration('slam_delay'), actions=[slam, rviz]),
         TimerAction(period=12.0, actions=[remove_dock]),
-        # Nav2 + Runde erst nach dem Dock-Entfernen; mapping_tour.py wartet
-        # zusätzlich selbst auf SLAM (TF map -> base_link) und Nav2.
+        # Nav2 und Runde nach dem Entfernen der Ladestation.
         TimerAction(period=15.0, actions=[OpaqueFunction(function=_auto_tour)]),
     ])

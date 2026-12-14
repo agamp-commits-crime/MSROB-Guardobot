@@ -1,48 +1,32 @@
 #!/usr/bin/env bash
-# Speichert die aktuelle SLAM-Karte in den Quellordner teambot_bringup/maps/.
+# Speichert die aktuelle SLAM-Karte nach teambot_bringup/maps/ (Quellordner).
 #
-#   museum_map.pgm / .yaml     -> für Nav2 Map Server + AMCL (Exercise 2, Kriterium A)
-#   museum_map_pose.yaml       -> Roboterpose (map-Frame) beim Speichern; daraus
-#                                 nimmt localization.launch.py use_saved_pose:=true
-#                                 die AMCL-Startpose (neue Runde bei laufender Simulation)
-#   museum_map.posegraph/.data -> für SLAM Toolbox (Karte später weiterführen
-#                                 oder im Localization-Modus laden)
+#   <name>.pgm / .yaml         Karte für Map Server und AMCL
+#   <name>_pose.yaml           Roboterpose beim Speichern (für use_saved_pose:=true)
+#   <name>.posegraph / .data   Pose-Graph von SLAM Toolbox
 #
-# Nach dem Speichern trägt apply_map_fixes.py die festen Hindernisse aus
-# config/map_fixes.yaml ein (Ausstellungs-Podeste und Kollisionskörper, die das
-# Lidar nicht vollständig sieht). Abschalten: MAP_FIXES=0 ros2 run teambot_bringup save_map.sh
+# Danach trägt apply_map_fixes.py die Hindernisse aus config/map_fixes.yaml ein
+# (abschalten mit MAP_FIXES=0). Eine vorhandene Karte gleichen Namens wird erst
+# nach erfolgreichem Speichern nach maps/archiv/ verschoben.
 #
-# museum_map.* ist immer die AKTUELLE Karte. Diesen Namen lädt
-# localization.launch.py standardmäßig. Gibt es schon eine Karte mit dem Namen,
-# wird sie nach maps/archiv/<name>_<Datum_Uhrzeit>.* kopiert – aber erst, wenn
-# die neue Karte vollständig gespeichert ist. Schlägt das Speichern fehl, bleibt
-# alles, wie es war.
-#
-# Aufruf aus dem Workspace-Root (dort, wo src/ liegt), während mapping.launch.py läuft:
-#   ros2 run teambot_bringup save_map.sh                 # -> museum_map (aktuelle Karte)
-#   ros2 run teambot_bringup save_map.sh test_runde3     # eigener Name, museum_map bleibt unberührt
+# Aufruf aus dem Workspace-Root, während mapping.launch.py läuft:
+#   ros2 run teambot_bringup save_map.sh                 # museum_map
+#   ros2 run teambot_bringup save_map.sh test_runde3     # anderer Name
 #   ros2 run teambot_bringup save_map.sh museum_map /pfad/zu/maps
-# Von woanders aufgerufen (z. B. aus mapping_tour.py) findet das Skript den
-# Quellordner über die installierte Karte, wenn mit --symlink-install gebaut wurde.
-#
-# Danach einmal "colcon build" laufen lassen, falls die Karte NEU ist (erster
-# Speichervorgang oder neuer Name). Mit --symlink-install sind Überschreibungen
-# einer schon gebauten Karte sofort auch in install/ sichtbar.
+# Eine neue Datei (neuer Name) braucht danach einmal colcon build.
 set -euo pipefail
 
 NAME="${1:-museum_map}"
 OUT_DIR="${2:-}"
 
 if [ -z "$OUT_DIR" ]; then
-  # Quellordner suchen, nicht install/ oder build/ – sonst ist die Karte
-  # nach dem nächsten Build wieder weg und landet nicht im Git.
+  # Quellordner, nicht install/ oder build/
   OUT_DIR="$(find "$PWD" -maxdepth 5 -type d -path '*/teambot_bringup/maps' \
              -not -path '*/install/*' -not -path '*/build/*' 2>/dev/null | head -n1)"
 fi
 
 if [ -z "$OUT_DIR" ]; then
-  # Nicht aus dem Workspace-Root gestartet: Bei "colcon build --symlink-install"
-  # zeigt die installierte Karte auf den Quellordner – dann den nehmen.
+  # Bei --symlink-install zeigt die installierte Karte auf den Quellordner
   PREFIX="$(ros2 pkg prefix teambot_bringup 2>/dev/null || true)"
   INST_MAP="$PREFIX/share/teambot_bringup/maps/museum_map.yaml"
   if [ -n "$PREFIX" ] && [ -L "$INST_MAP" ]; then
@@ -61,14 +45,13 @@ if [ -z "$OUT_DIR" ]; then
 fi
 
 OUT_DIR="$(realpath "$OUT_DIR")"
-TMP="$OUT_DIR/.neu_$NAME"            # Zwischenname, damit nichts halb überschrieben wird
+TMP="$OUT_DIR/.neu_$NAME"            # Zwischenname bis alles gespeichert ist
 rm -f "$TMP".pgm "$TMP".yaml "$TMP".posegraph "$TMP".data "$TMP"_pose.yaml
 
 echo "Speichere Karte nach: $OUT_DIR/$NAME"
 
-# 1) Belegungskarte (.pgm + .yaml) für Nav2.
-#    save_map_timeout: Standard sind 2 s echte Zeit – auf einem ausgelasteten
-#    Rechner mit langsamer Simulation reicht das nicht ("Failed to spin map subscription").
+# 1) Belegungskarte (.pgm + .yaml). Die Standard-Wartezeit von 2 s reicht bei
+#    langsamer Simulation nicht.
 if ! ros2 run nav2_map_server map_saver_cli -f "$TMP" --fmt pgm \
        --ros-args -p use_sim_time:=true -p save_map_timeout:=15.0; then
   echo "FEHLER: Karte konnte nicht gespeichert werden. Läuft mapping.launch.py noch?" >&2
@@ -135,7 +118,7 @@ EOF
   echo "WARNUNG: Roboterpose (TF map -> base_link) nicht lesbar." >&2
 fi
 
-# 4) Feste Hindernisse (Podeste, Kollisionskörper) eintragen, solange die Karte noch den Zwischennamen hat
+# 4) Feste Hindernisse eintragen
 if [ "${MAP_FIXES:-1}" != "0" ]; then
   HERE="$(dirname "$(realpath "$0")")"
   FIXES="$OUT_DIR/../config/map_fixes.yaml"
@@ -146,7 +129,7 @@ if [ "${MAP_FIXES:-1}" != "0" ]; then
   fi
 fi
 
-# 5) Erst jetzt: alte Karte archivieren ...
+# 5) alte Karte archivieren
 if [ -f "$OUT_DIR/$NAME.yaml" ]; then
   STAMP="$(date +%Y-%m-%d_%H-%M-%S)"
   ARCH="$OUT_DIR/archiv"
@@ -159,12 +142,12 @@ if [ -f "$OUT_DIR/$NAME.yaml" ]; then
   if [ -f "$OUT_DIR/${NAME}_pose.yaml" ]; then
     cp "$OUT_DIR/${NAME}_pose.yaml" "$ARCH/${NAME}_${STAMP}_pose.yaml"
   fi
-  # Die YAML verweist relativ auf ihr Bild -> Verweis auf die Archivkopie umbiegen
+  # Bildverweis der Archivkopie anpassen
   sed -i "s|^image: .*|image: ${NAME}_$STAMP.pgm|" "$ARCH/${NAME}_$STAMP.yaml"
   echo "Alte Karte archiviert: $ARCH/${NAME}_$STAMP.*"
 fi
 
-# 6) ... und die neue an ihren Platz schieben
+# 6) neue Karte an ihren Platz
 for ext in pgm yaml posegraph data; do
   if [ -f "$TMP.$ext" ]; then
     mv -f "$TMP.$ext" "$OUT_DIR/$NAME.$ext"
