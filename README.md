@@ -78,9 +78,6 @@ Die Integration des TurtleBot3, seiner Sensoren, der ROS-Gazebo-Bridge, SLAM und
 - Geeignete Positionen für Suchobjekte festlegen
 
 ## Mapping (SLAM Toolbox)
-
-Zuständig: Köcher
-
 ### Installation
 
 ```bash
@@ -235,6 +232,30 @@ Optionen: `NAV=0` nur kartieren, `STRATEGY=waypoints` feste Runde, `RVIZ=0` ohne
 - Die Ladestation wird beim Kartieren und Navigieren entfernt (`remove_dock:=false` lässt sie stehen).
 - Lidar-Höhe ca. 0,19 m: Alles, was nur darüber liegt (Exponate, Ständer, Vitrinenglas),
   fehlt in der Karte.
+
+## Quellen (Mapping)
+## Algorithmus
+- B. Yamauchi, „A Frontier-Based Approach for Autonomous Exploration“, *Proc. IEEE
+  International Symposium on Computational Intelligence in Robotics and Automation
+  (CIRA)*, 1997, S. 146–151, doi:10.1109/CIRA.1997.613851.
+  Grundidee der Exploration. Eigene Erweiterungen: Entfernen schmaler grauer Streifen
+  (morphologisches Öffnen), Erreichbarkeit per Breitensuche, Ziel mit Abstand zu
+  Hindernissen, Kosten `Weglänge − 0,3 × Frontierlänge`.
+
+## Parameter-Vorlagen
+- `config/slam_toolbox_mapping.yaml`: basiert auf `config/mapper_params_online_async.yaml`
+  aus SLAM Toolbox (Jazzy), https://github.com/SteveMacenski/slam_toolbox
+- `config/amcl_localization.yaml`: basiert auf den Parametern aus `turtlebot4_navigation`
+  (Jazzy), https://github.com/turtlebot/turtlebot4
+
+## Verwendete Software
+- S. Macenski, I. Jambrecic, „SLAM Toolbox: SLAM for the dynamic world“,
+  *Journal of Open Source Software* 6(61), 2021, doi:10.21105/joss.02783.
+- Nav2 (Map Server, AMCL, NavigateToPose), https://docs.nav2.org
+
+## Verglichen, nicht verwendet
+- m-explore-ros2 (ROS-2-Port von explore_lite), https://github.com/robo-friends/m-explore-ros2
+
 
 ## 3D Model Sources and Credits
 
