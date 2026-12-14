@@ -77,119 +77,159 @@ Die Integration des TurtleBot3, seiner Sensoren, der ROS-Gazebo-Bridge, SLAM und
 - Navigation mit SLAM und Nav2 testen
 - Geeignete Positionen für Suchobjekte festlegen
 
-## Mapping (SLAM Toolbox)
+## Mapping and Localization (Johannes)
+
+### What it does
+
+The robot maps the museum by itself in every round. It explores with frontier exploration (SLAM Toolbox + Nav2) and needs no museum coordinates for this. At the end it drives back to the start and saves the map. Nav2 Map Server and AMCL then localize the robot on the saved map. Navigation, mission and perception all use this map.
+
+### Reused vs. own contribution
+
+**Reused (not written by us):**
+
+| Component | Used for | Source |
+|---|---|---|
+| SLAM Toolbox | Online SLAM while mapping | S. Macenski, I. Jambrecic, „SLAM Toolbox: SLAM for the dynamic world“, *JOSS* 6(61), 2021, doi:10.21105/joss.02783 |
+| Nav2 (Map Server, AMCL, NavigateToPose, lifecycle manager) | Localization, driving to exploration goals | https://docs.nav2.org |
+| `config/slam_toolbox_mapping.yaml` | Parameter template | based on `config/mapper_params_online_async.yaml` from SLAM Toolbox (Jazzy), https://github.com/SteveMacenski/slam_toolbox |
+| `config/amcl_localization.yaml` | Parameter template | based on the parameters from `turtlebot4_navigation` (Jazzy), https://github.com/turtlebot/turtlebot4 |
+| Frontier exploration (idea) | Basis of `frontier_search.py` | B. Yamauchi, „A Frontier-Based Approach for Autonomous Exploration“, *Proc. IEEE CIRA*, 1997, pp. 146–151, doi:10.1109/CIRA.1997.613851 |
+
+Compared, but not used: m-explore-ros2 (https://github.com/robo-friends/m-explore-ros2).
+
+**Own contribution:**
+
+- `mapping.launch.py`, `localization.launch.py`. SLAM Toolbox and AMCL parameters tuned for the museum.
+- Frontier exploration (`scripts/frontier_search.py`, `scripts/mapping_tour.py`). These extensions go beyond Yamauchi's idea:
+  - thin unknown stripes between far-apart lidar beams are removed (morphological opening);
+  - a breadth-first search over cells with ≥ 0.22 m clearance keeps only frontiers the robot fits through;
+  - each goal keeps about 0.5 m from obstacles;
+  - goals are rated by `path length − 0.3 × frontier length`;
+  - failed or stalled goals (30 s without progress) go on a blacklist.
+- `save_map.sh`: saves the map and the robot pose and archives the previous map.
+- `apply_map_fixes.py` + `config/map_fixes.yaml`: add the pedestals and collision bodies that the lidar does not see correctly.
+- `new_round.sh`: maps, then starts navigation on the new map, in one command.
+- `set_initial_pose.sh`, `rviz/mapping.rviz`.
+- Offline test `test/frontier_offline_sim.py`: simulated lidar, SLAM and Nav2 without ROS/Gazebo.
+
+### AI tools used
+
+| Tool | Used for | How the result was checked |
+|---|---|---|
+| Claude (Anthropic, claude.ai) | Drafting and revising the mapping code, choosing and tuning SLAM Toolbox/AMCL parameters, debugging (TF tree, layout re-randomizing on every launch, map offsets at the column pairs), setup guides | Every change was run in Gazebo on our Ubuntu machine and the maps were checked in RViz. The exploration was also tested with the offline simulator. Changes went through pull requests in the team. |
+
 ### Installation
 
 ```bash
 sudo apt install ros-jazzy-slam-toolbox ros-jazzy-nav2-map-server \
-                 ros-jazzy-nav2-amcl ros-jazzy-nav2-lifecycle-manager ros-jazzy-nav2-bringup
-cd ~/<workspace> && colcon build --symlink-install && source install/setup.bash
+                 ros-jazzy-nav2-amcl ros-jazzy-nav2-lifecycle-manager ros-jazzy-nav2-bringup \
+                 python3-numpy python3-scipy python3-opencv
+cd ~/msrob_ws && colcon build --symlink-install && source install/setup.bash
 ```
 
-Mit `--symlink-install` ist eine neu gespeicherte Karte sofort auch in `install/` sichtbar.
+With `--symlink-install`, a newly saved map is visible in `install/` straight away.
 
-### Karte erstellen
+### Creating a map
 
-**Von Hand:**
-
-```bash
-ros2 launch teambot_bringup mapping.launch.py
-```
-
-Startet Gazebo mit Museum und TurtleBot4, SLAM Toolbox (`config/slam_toolbox_mapping.yaml`),
-RViz und ein Teleop-Fenster. Langsam (ca. 0,2 m/s) durch die Halle fahren, an den fünf
-Podesten vorbei, und am Ende zum Startpunkt zurück (Loop Closure). Speichern, solange das
-Launch noch läuft:
-
-```bash
-ros2 run teambot_bringup save_map.sh            # aus dem Workspace-Root
-```
-
-**Automatisch:**
+**Autonomous (default):**
 
 ```bash
 ros2 launch teambot_bringup mapping.launch.py auto:=true
 ```
 
-Zusätzlich starten Nav2 (Parameter aus `teambot_navigation/config/nav2.yaml`, ohne Map
-Server und AMCL) und `mapping_tour.py`. Der Roboter erkundet das Museum selbst
-(Frontier-Exploration, `scripts/frontier_search.py`), fährt zum Startpunkt zurück und
-speichert die Karte. Koordinaten des Museums braucht er dafür nicht.
+This starts Gazebo with the museum and the TurtleBot4, SLAM Toolbox, Nav2 (parameters from `teambot_navigation/config/nav2.yaml`, without Map Server and AMCL), RViz and `mapping_tour.py`. The robot explores the museum, returns to the start and saves the map.
 
-Zielauswahl, etwa alle 2 s auf der aktuellen SLAM-Karte:
+How goals are chosen (about every 2 s, on the current SLAM map):
 
-1. Frontier = Rand zwischen freiem und unbekanntem Gebiet. Schmale unbekannte Streifen
-   zwischen weit entfernten Lidar-Strahlen zählen nicht.
-2. Breitensuche vom Roboter über Zellen mit mindestens 0,22 m Abstand zu Hindernissen,
-   damit nur Frontiers in Frage kommen, zu denen der Roboter durchpasst.
-3. Je Frontier ein Ziel mit ca. 0,5 m Abstand zu Hindernissen, bewertet nach
-   `Weglänge − 0,3 × Frontierlänge`. Nav2 fährt das günstigste an.
-4. Ist die Frontier unterwegs schon kartiert, nimmt er die nächste. Gescheiterte Ziele
-   und solche ohne Fortschritt (30 s) kommen auf eine Sperrliste.
-5. Keine erreichbare Frontier mehr: zurück zum Start und speichern.
+1. A frontier is the border between free and unknown space. Thin unknown stripes between far-apart lidar beams do not count.
+2. A breadth-first search from the robot over cells with at least 0.22 m clearance keeps only frontiers the robot can reach.
+3. For each frontier there is one goal about 0.5 m from obstacles, rated by `path length − 0.3 × frontier length`. Nav2 drives to the best one.
+4. If the frontier gets mapped on the way, the robot takes the next one. Failed goals and goals without progress (30 s) go on a blacklist.
+5. When no reachable frontier is left, the robot drives back to the start and saves the map.
 
-Status auf `/mapping/status`: `FRONTIER i (x, y) …`, `EXPLORATION_DONE …`, am Ende
-`MAP_READY` oder `MAP_FAILED: …`. Parameter in `config/mapping_tour.yaml`.
+Status on `/mapping/status`: `FRONTIER i (x, y) …`, `EXPLORATION_DONE …`, and at the end `MAP_READY` or `MAP_FAILED: …`. Parameters are in `config/mapping_tour.yaml`.
 
-Feste Runde (zehn Wegpunkte, an allen fünf Ausstellungsplätzen vorbei):
+Fixed tour (ten waypoints past all five exhibition places), as a fallback:
 
 ```bash
 ros2 launch teambot_bringup mapping.launch.py auto:=true strategy:=waypoints
 ```
 
-**Offline-Test** ohne ROS und Gazebo (numpy, scipy, opencv): `mapping_tour.py` mit
-simuliertem Lidar, SLAM und Nav2 auf `maps/museum_map.pgm`.
+**By hand:**
+
+```bash
+ros2 launch teambot_bringup mapping.launch.py
+```
+
+Drive slowly (about 0.2 m/s) with the teleop window past the five pedestals and back to the start (loop closure). Save while the launch is still running:
+
+```bash
+ros2 run teambot_bringup save_map.sh            # from the workspace root
+```
+
+**Offline test** without ROS and Gazebo (numpy, scipy, opencv):
 
 ```bash
 python3 teambot_bringup/test/frontier_offline_sim.py --png exploration.png
-python3 teambot_bringup/test/frontier_offline_sim.py --world rooms   # Flur mit Räumen
+python3 teambot_bringup/test/frontier_offline_sim.py --world rooms   # corridor with rooms
 ```
 
-`save_map.sh` erzeugt in `teambot_bringup/maps/`:
+`save_map.sh` writes to `teambot_bringup/maps/`:
 
-| Datei | Inhalt |
+| File | Content |
 |---|---|
-| `museum_map.pgm` + `.yaml` | Karte für Map Server und AMCL (im Repo) |
-| `museum_map_pose.yaml` | Roboterpose beim Speichern (map-Frame), für die AMCL-Startpose |
-| `museum_map.posegraph` + `.data` | Pose-Graph von SLAM Toolbox (lokal, `.gitignore`) |
-| `archiv/museum_map_<Datum>.*` | vorherige Karte (lokal) |
+| `museum_map.pgm` + `.yaml` | Map for Map Server and AMCL (in the repo) |
+| `museum_map_pose.yaml` | Robot pose when saving (map frame), used as the AMCL start pose |
+| `museum_map.posegraph` + `.data` | SLAM Toolbox pose graph (local only, `.gitignore`) |
+| `archiv/museum_map_<date>.*` | Previous map (local only) |
 
-Danach trägt `apply_map_fixes.py` die festen Hindernisse aus `config/map_fixes.yaml` ein:
+Afterwards `apply_map_fixes.py` adds the fixed obstacles from `config/map_fixes.yaml`. Turn this off with `MAP_FIXES=0`.
 
-- die fünf Podeste: 0,20 m hoch, das Lidar sitzt bei ca. 0,19 m und sieht sie nur knapp;
-- die Kollisionskörper aus `Museum3collision.dae`: Bei den Säulenpaaren ist der
-  Kollisionsblock bis zu 0,18 m größer als das, was das Lidar sieht.
-
-Abschalten mit `MAP_FIXES=0`.
-
-### Lokalisierung auf der gespeicherten Karte (Nav2 Map Server + AMCL)
+### Localization on the saved map
 
 ```bash
 ros2 launch teambot_bringup localization.launch.py
 ```
 
-Startet Simulation, Map Server mit `maps/museum_map.yaml`, AMCL und RViz. AMCL startet an
-(0, 0, 0) = Spawnpunkt. Andere Startpose: `initial_x:=… initial_y:=… initial_yaw:=…`,
-`use_saved_pose:=true` (Pose aus `museum_map_pose.yaml`), zur Laufzeit
-`ros2 run teambot_bringup set_initial_pose.sh x y yaw` oder „2D Pose Estimate“ in RViz.
+This starts the simulation, Map Server with `maps/museum_map.yaml`, AMCL and RViz. AMCL starts at (0, 0, 0), which is the spawn point. To start elsewhere, use one of these:
+- `initial_x:=… initial_y:=… initial_yaw:=…`
+- `use_saved_pose:=true` (pose from `museum_map_pose.yaml`)
+- `ros2 run teambot_bringup set_initial_pose.sh x y yaw` at runtime
+- „2D Pose Estimate“ in RViz
 
-### Schnittstelle für Navigation, Mission und Perception
+### New round (map, then navigate)
 
-| Was | Wert |
+```bash
+# Terminal 1: simulation, stays open
+ros2 launch teambot_bringup sim.launch.py rviz:=false teleop:=false
+# Terminal 2: from the workspace root; stop the previous navigation first
+ros2 run teambot_bringup new_round.sh
+```
+
+`new_round.sh` starts the autonomous mapping run and waits for the saved map. Then it starts `navigation.launch.py sim:=false map:=<new map> use_saved_pose:=true`.
+
+Options:
+- `NAV=0`: map only
+- `STRATEGY=waypoints`: fixed tour
+- `RVIZ=0`: no RViz
+- `NAV_ARGS="…"`: extra arguments for the navigation launch
+
+### Interface for navigation, mission and perception
+
+| What | Value |
 |---|---|
-| Karte | `teambot_bringup/maps/museum_map.yaml` + `.pgm` (Nav2-Format, 0,05 m/Zelle) |
+| Map | `teambot_bringup/maps/museum_map.yaml` + `.pgm` (Nav2 format, 0.05 m/cell) |
 | Frames | `map` → `odom` → `base_link` |
-| `map` → `odom` | AMCL (`localization.launch.py`), beim Kartieren SLAM Toolbox, nie beide |
+| `map` → `odom` | AMCL (`localization.launch.py`); while mapping, SLAM Toolbox. Never both at once |
 | `odom` → `base_link` | Simulation (Create3 `odom_base_tf_bridge`) |
-| Karten-Ursprung | Spawnpunkt aus `sim.launch.py`: Gazebo x = 13.38, y = −7.11, yaw = 0 |
-| Umrechnung | `map_x = gazebo_x − 13.38`, `map_y = gazebo_y + 7.11` |
-| Startpose AMCL | `initial_x/y/yaw`, `use_saved_pose:=true`, `set_initial_pose.sh`, RViz |
-| Einbinden | `localization.launch.py` mit `sim:=false map_rviz:=false start_delay:=0.0` |
-| Status Kartierrunde | `/mapping/status` (`std_msgs/String`, transient local) |
+| Map origin | Spawn point from `sim.launch.py`: Gazebo x = 13.38, y = −7.11, yaw = 0 |
+| Conversion | `map_x = gazebo_x − 13.38`, `map_y = gazebo_y + 7.11` |
+| Including it elsewhere | `localization.launch.py` with `sim:=false map_rviz:=false start_delay:=0.0` |
+| Mapping status | `/mapping/status` (`std_msgs/String`, transient local) |
 
-Ausstellungsplätze im **map-Frame** (x / y in Metern):
+Exhibition places in the **map frame** (x / y in m):
 
-| Platz | Exponat | ArUco-Ständer | Podest-Mitte (1 × 1 m) | Käfig |
+| Place | Exhibit | ArUco stand | Pedestal centre (1 × 1 m) | Cage |
 |---|---|---|---|---|
 | 1 | 0.56 / 5.09 | 0.99 / 4.68 | 0.63 / 5.10 | 01 |
 | 2 | 8.04 / 4.60 | 7.57 / 4.22 | 8.01 / 4.60 | 02 |
@@ -197,65 +237,24 @@ Ausstellungsplätze im **map-Frame** (x / y in Metern):
 | 4 | −8.90 / −1.33 | −8.44 / −0.93 | −8.87 / −1.31 | 04 |
 | 5 | −6.15 / 4.58 | −5.82 / 4.19 | −6.21 / 4.60 | 05 |
 
-Die Karte gilt für jedes Zufalls-Layout: Die Plätze sind fest, die Exponate stehen über der
-Lidar-Ebene. Solange die Simulation läuft, bleibt der Nullpunkt über alle Runden gleich.
+The map is valid for every random layout: the places are fixed, and the exhibits stand above the lidar plane. While the simulation keeps running, the origin stays the same across rounds.
 
-### Neue Runde
+### Test status
 
-```bash
-# Terminal 1: Simulation, bleibt offen
-ros2 launch teambot_bringup sim.launch.py rviz:=false teleop:=false
-# Terminal 2: aus dem Workspace-Root, Navigation der letzten Runde vorher beenden
-ros2 run teambot_bringup new_round.sh
-```
+- A full exploration run in Gazebo (14.12.2026) produced the map in `teambot_bringup/maps/`.
+- Offline, the exploration covered 100 % of the museum from three different start points. In a different test world (corridor with rooms) it covered 99.6 % of the drivable area. A room behind a 0.3 m gap is correctly left out.
 
-`new_round.sh` startet die automatische Kartierrunde (`mapping.launch.py sim:=false auto:=true`),
-wartet auf die gespeicherte Karte und startet dann
-`navigation.launch.py sim:=false map:=<neue Karte> use_saved_pose:=true`.
-Optionen: `NAV=0` nur kartieren, `STRATEGY=waypoints` feste Runde, `RVIZ=0` ohne RViz,
-`NAV_ARGS="…"` zusätzliche Argumente für die Navigation.
+### Known limitations (mapping)
 
-`sim.launch.py` würfelt das Layout beim Laden neu. `mapping.launch.py` und
-`localization.launch.py` laden es deshalb nur mit `sim:=true`.
-
-### Bekannte Punkte
-
-- Das Lidar sieht die visuelle Geometrie (`Museum3.dae`), der Roboter kollidiert mit
-  `Museum3collision.dae`. Bei den Säulenpaaren weichen beide bis 0,18 m ab, `map_fixes.yaml`
-  gleicht das in der gespeicherten Karte aus. Ändert sich das Museum, die Liste anpassen.
-- Während der Erkundung kennt Nav2 nur die Live-Karte ohne `map_fixes.yaml`. Deshalb halten
-  die Ziele 0,5 m Abstand (`goal_clearance`).
-- Die Zeitlimits der Kartierrunde zählen Echtzeit. Läuft Gazebo deutlich langsamer als
-  Echtzeit, `frontier_goal_timeout` und `max_explore_time` erhöhen.
-- Hochgefahrene Käfige sieht das Lidar nicht. Abgesenkt erscheinen sie als Ring mit ca. 1,05 m
-  Durchmesser um das Podest; Nav2 erkennt sie live, in der gespeicherten Karte fehlen sie.
-- Die Ladestation wird beim Kartieren und Navigieren entfernt (`remove_dock:=false` lässt sie stehen).
-- Lidar-Höhe ca. 0,19 m: Alles, was nur darüber liegt (Exponate, Ständer, Vitrinenglas),
-  fehlt in der Karte.
-
-## Quellen (Mapping)
-## Algorithmus
-- B. Yamauchi, „A Frontier-Based Approach for Autonomous Exploration“, *Proc. IEEE
-  International Symposium on Computational Intelligence in Robotics and Automation
-  (CIRA)*, 1997, S. 146–151, doi:10.1109/CIRA.1997.613851.
-  Grundidee der Exploration. Eigene Erweiterungen: Entfernen schmaler grauer Streifen
-  (morphologisches Öffnen), Erreichbarkeit per Breitensuche, Ziel mit Abstand zu
-  Hindernissen, Kosten `Weglänge − 0,3 × Frontierlänge`.
-
-## Parameter-Vorlagen
-- `config/slam_toolbox_mapping.yaml`: basiert auf `config/mapper_params_online_async.yaml`
-  aus SLAM Toolbox (Jazzy), https://github.com/SteveMacenski/slam_toolbox
-- `config/amcl_localization.yaml`: basiert auf den Parametern aus `turtlebot4_navigation`
-  (Jazzy), https://github.com/turtlebot/turtlebot4
-
-## Verwendete Software
-- S. Macenski, I. Jambrecic, „SLAM Toolbox: SLAM for the dynamic world“,
-  *Journal of Open Source Software* 6(61), 2021, doi:10.21105/joss.02783.
-- Nav2 (Map Server, AMCL, NavigateToPose), https://docs.nav2.org
-
-## Verglichen, nicht verwendet
-- m-explore-ros2 (ROS-2-Port von explore_lite), https://github.com/robo-friends/m-explore-ros2
-
+- The lidar sees the visual mesh (`Museum3.dae`), but the robot collides with `Museum3collision.dae`. At the column pairs the two differ by up to 0.18 m. `map_fixes.yaml` corrects this in the saved map, so the list has to be updated whenever the museum changes.
+- The lidar sits about 0.19 m high. Anything only above that (exhibits, stands, display-case glass) is missing from the map. The 0.20 m pedestals are seen only partly and are added by `map_fixes.yaml`.
+- While exploring, Nav2 only knows the live map without the map fixes. That is why goals keep 0.5 m clearance (`goal_clearance`), and narrow passages next to pedestals can stay unexplored.
+- The time limits of the mapping run count wall-clock time. If Gazebo runs much slower than real time, increase `frontier_goal_timeout` and `max_explore_time`.
+- Raised cages are invisible to the lidar. Lowered cages show up as a ring of about 1.05 m around the pedestal: Nav2 sees them live, but they are not in the saved map.
+- SLAM Toolbox and AMCL must never run at the same time (both publish `map → odom`). `new_round.sh` checks this.
+- The map frame is tied to the spawn point. If the spawn point changes, the map, `map_fixes.yaml` and `spawn_x/y` in mission and perception must change too.
+- `sim.launch.py` randomizes the layout on every start. `mapping.launch.py` and `localization.launch.py` therefore load it only with `sim:=true`.
+- The docking station is removed for mapping (`remove_dock:=false` keeps it).
 
 ## 3D Model Sources and Credits
 
