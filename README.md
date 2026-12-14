@@ -277,3 +277,72 @@ museum simulation.
 
 All third-party assets remain subject to their
 respective original licenses.
+
+## Perception (ArUco-Erkennung)
+
+Paket `teambot_perception`, Node `aruco_detector`. Erkennt die ArUco-Marker an den Ständern
+im Kamerabild, berechnet ihre Position im `map`-Frame und meldet sie an die Missionslogik.
+Klassische Bildverarbeitung mit OpenCV (kein KI-Detektor).
+
+### Starten
+
+Startet automatisch mit `navigation.launch.py` (Standard `dummy_perception:=false`). Der
+`mission_controller` ruft zu Beginn `/perception/reset` auf und fährt mit `scout:=true` erst
+alle Plätze an, damit jeder Marker gesehen wird. Einzeln (z. B. zum Testen):
+
+```bash
+ros2 run teambot_perception aruco_detector --ros-args \
+  --params-file $(ros2 pkg prefix --share teambot_perception)/config/aruco.yaml
+```
+
+Ohne `map`-Frame (nur `sim.launch.py`): zusätzlich `-p target_frame:=odom`.
+
+### Ablauf
+
+1. Kamerabild (320 × 240) und Kalibrierung (`camera_info`) empfangen.
+2. `cv2.aruco.detectMarkers` findet Marker aus `DICT_4X4_50` und liest die ID.
+3. `estimatePoseSingleMarkers` (solvePnP) berechnet aus der Kantenlänge 0,10 m die Position
+   relativ zur Kamera.
+4. TF rechnet die Position zum Zeitstempel des Bildes in den `map`-Frame um. Messungen warten
+   bis zu `tf_wait` Sekunden, bis die passende Roboterpose vorliegt.
+5. Je Marker-ID werden alle Messungen gemittelt. Gemeldet wird ein Ständer erst nach
+   `min_detections` Sichtungen.
+
+Test (automatische Kartierfahrt, map-Frame): erkannte Positionen weniger als 10 cm von den
+Ständer-Koordinaten in der Tabelle „Ausstellungsplätze im map-Frame“ entfernt.
+
+### Schnittstelle
+
+| Was | Wert |
+|---|---|
+| Ausgabe | `/perception/exhibits`, `vision_msgs/Detection3DArray`, Frame `map`, 1 Hz, komplette Liste |
+| Felder | `id` = `stand00` … `stand09`, `results[0].hypothesis.class_id` = Klasse, `results[0].pose.pose.position` = Position, `score` = Sichtungen / 10 (max. 1) |
+| Zuordnung | Marker-ID N = Ständer `standNN` (wie `random_spawn.py`) |
+| Werte | je Klasse in `config/aruco.yaml` (`class_names`, `class_values`) |
+| Reset | Service `/perception/reset` (`std_srvs/srv/Trigger`) |
+| RViz | `/perception/exhibits_markers` (`MarkerArray`): Zylinder + Name je Ständer |
+| Kontrollbild | `/perception/debug_image`: Kamerabild mit umrandeten Markern |
+
+### Parameter (`config/aruco.yaml`)
+
+| Parameter | Wert | Bedeutung |
+|---|---|---|
+| `marker_size` | 0.10 | Kantenlänge des Markers in m |
+| `dictionary` | `DICT_4X4_50` | ArUco-Dictionary |
+| `max_distance` | 3.0 | weiter entfernte Marker werden verworfen (m) |
+| `min_detections` | 3 | Sichtungen, bis ein Ständer gemeldet wird |
+| `tf_wait` | 3.0 | max. Wartezeit auf die Roboterpose (s, Simulationszeit) |
+| `marker_ids` | 0–9 | nur diese IDs werden angenommen |
+
+Im Code fest eingestellt gegen Fehlerkennungen: `minMarkerPerimeterRate = 0.1` (Standard 0.03)
+und `errorCorrectionRate = 0.3` (Standard 0.6).
+
+### Prüfen
+
+```bash
+ros2 topic echo /perception/exhibits --once | grep "id: stand"   # gefundene Ständer
+ros2 run rqt_image_view rqt_image_view                            # /perception/debug_image
+ros2 service call /perception/reset std_srvs/srv/Trigger          # alles vergessen
+```
+
+Das erste Bild jeder erkannten ID wird zur Kontrolle in `~/perception_snapshots/` gespeichert.
