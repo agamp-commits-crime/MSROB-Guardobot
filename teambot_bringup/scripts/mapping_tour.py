@@ -68,6 +68,8 @@ class MappingTour(Node):
         self.declare_parameter('max_explore_time', 3600.0)
         self.declare_parameter('max_frontier_goals', 60)
         self.declare_parameter('done_confirmations', 3)
+        self.declare_parameter('skip_tight_goals', True)
+        self.declare_parameter('recovery_timeout', 60.0)
 
         # Allgemein
         self.declare_parameter('return_to_start', True)
@@ -90,6 +92,7 @@ class MappingTour(Node):
         self.create_subscription(OccupancyGrid, '/map', self.on_map, map_qos)
 
         self.nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
+        self.safe_poses = [(0.0, 0.0)]   # Posen, von denen aus Nav2 sicher weiterkam
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
 
@@ -170,16 +173,17 @@ class MappingTour(Node):
         cancel = handle.cancel_goal_async()
         rclpy.spin_until_future_complete(self, cancel, timeout_sec=10.0)
 
-    def go(self, name, x, y, yaw):
+    def go(self, name, x, y, yaw, timeout=None):
         """Ziel anfahren und auf das Ergebnis warten. True = erreicht."""
+        timeout = self.p('goal_timeout') if timeout is None else timeout
         handle = self.send(name, x, y, yaw)
         if handle is None:
             return False
 
         result = handle.get_result_async()
-        rclpy.spin_until_future_complete(self, result, timeout_sec=self.p('goal_timeout'))
+        rclpy.spin_until_future_complete(self, result, timeout_sec=timeout)
         if not result.done():
-            self.get_logger().warn(f'{name}: Zeitlimit {self.p("goal_timeout"):.0f} s, breche ab')
+            self.get_logger().warn(f'{name}: Zeitlimit {timeout:.0f} s, breche ab')
             self.cancel(handle)
             return False
         ok = result.result().status == GoalStatus.STATUS_SUCCEEDED
@@ -196,7 +200,19 @@ class MappingTour(Node):
             min_frontier_size=self.p('min_frontier_size'),
             gain_scale=self.p('gain_scale'),
             unknown_opening=self.p('unknown_opening'),
-            max_range_from_start=self.p('max_range_from_start'))
+            max_range_from_start=self.p('max_range_from_start'),
+            skip_tight_goals=self.p('skip_tight_goals'))
+
+    def recover(self):
+        """Nach einem Fehlschlag zu zuletzt sicheren Posen zurückfahren.
+
+        True = eine davon erreicht, False = der Roboter steckt fest.
+        """
+        for x, y in reversed(self.safe_poses[-4:]):
+            self.status(f'RECOVERY zurueck nach ({x:.2f}, {y:.2f})')
+            if self.go('Rueckzug', x, y, 0.0, timeout=self.p('recovery_timeout')):
+                return True
+        return False
 
     def wait_for_map(self, newer_than, timeout):
         """Warten, bis eine Karte nach Nummer newer_than angekommen ist."""
@@ -254,6 +270,7 @@ class MappingTour(Node):
         t0 = time.monotonic()
         goals = 0
         empty = 0
+        fail_streak = 0
         last_map = 0
         while rclpy.ok():
             if time.monotonic() - t0 > self.p('max_explore_time'):
@@ -293,6 +310,18 @@ class MappingTour(Node):
             if outcome != 'explored':
                 blacklist.append((f.front_x, f.front_y))
                 blacklist.append((f.goal_x, f.goal_y))
+            if outcome in ('explored', 'reached'):
+                fail_streak = 0
+                if pos is not None:
+                    self.safe_poses.append((pos[0], pos[1]))
+            else:
+                # ein einzelner Abbruch ist normal, zwei hintereinander deuten auf Festfahren hin
+                fail_streak += 1
+                if fail_streak >= 2:
+                    if not self.recover():
+                        self.get_logger().error('Roboter steckt fest, beende Erkundung.')
+                        return False
+                    fail_streak = 0
         return False
 
     # Wegpunkte
@@ -357,7 +386,10 @@ class MappingTour(Node):
 
         if self.p('return_to_start'):
             self.status('WAYPOINT Start (0, 0, 0)')
-            if not self.go('Startpunkt', 0.0, 0.0, 0.0):
+            reached = self.go('Startpunkt', 0.0, 0.0, 0.0)
+            if not reached and self.recover():
+                reached = self.go('Startpunkt', 0.0, 0.0, 0.0)
+            if not reached:
                 self.get_logger().warn('Startpunkt nicht erreicht. save_map.sh speichert die '
                                        'echte Pose, use_saved_pose:=true nimmt sie.')
 

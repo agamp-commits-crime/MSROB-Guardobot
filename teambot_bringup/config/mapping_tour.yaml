@@ -26,6 +26,8 @@ mapping_tour:
     max_explore_time: 3600.0  # s für die ganze Erkundung, danach wird trotzdem gespeichert
     max_frontier_goals: 60
     done_confirmations: 3     # so oft hintereinander keine Frontier, dann fertig
+    skip_tight_goals: true    # Frontiers in engen Nischen (kein Abstand goal_clearance) auslassen
+    recovery_timeout: 60.0    # s je Rückzugsziel nach einem Fehlschlag
 
     # Wegpunkte
     # Spawnpunkt aus sim.launch.py = Nullpunkt der Karte, für die Umrechnung

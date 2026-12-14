@@ -77,7 +77,8 @@ class FrontierSearch:
 
     def __init__(self, travel_clearance=0.22, goal_clearance=0.5, min_frontier_size=0.5,
                  gain_scale=0.3, unknown_opening=0.1, max_backoff=1.0,
-                 occupied_threshold=65, max_range_from_start=0.0):
+                 occupied_threshold=65, max_range_from_start=0.0,
+                 skip_tight_goals=True):
         self.travel_clearance = travel_clearance
         self.goal_clearance = goal_clearance
         self.min_frontier_size = min_frontier_size
@@ -86,6 +87,9 @@ class FrontierSearch:
         self.max_backoff = max_backoff
         self.occupied_threshold = occupied_threshold
         self.max_range_from_start = max_range_from_start   # 0 = unbegrenzt
+        # Frontiers auslassen, deren Ziel auch nach dem Zurücksetzen keinen Abstand
+        # goal_clearance zu Hindernissen hat (enge Nischen, Roboter bleibt dort hängen)
+        self.skip_tight_goals = skip_tight_goals
         self.grid = None
 
     # Karte
@@ -168,6 +172,8 @@ class FrontierSearch:
             k = int(np.argmin((rows - cr) ** 2 + (cols - cc) ** 2))
             fr, fc = int(rows[k]), int(cols[k])
             gr, gc = self._back_off(fr, fc, parent, goal_ok)
+            if self.skip_tight_goals and not goal_ok[gr, gc]:
+                continue
             gx, gy = self.to_world(gr, gc)
             fx, fy = self.to_world(fr, fc)
             if any(math.hypot(fx - bx, fy - by) < blacklist_radius or

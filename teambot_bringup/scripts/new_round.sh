@@ -71,6 +71,13 @@ fi
 echo "=== Neue Karte: $MAP_YAML ==="
 cat "$POSE_FILE"
 
+# Warnung, wenn der Roboter beim Speichern nicht am Start stand (z. B. festgefahren)
+POSE_DIST="$(awk '/^x:/{x=$2} /^y:/{y=$2} END{printf "%.2f", sqrt(x*x+y*y)}' "$POSE_FILE")"
+if awk -v d="$POSE_DIST" 'BEGIN{exit !(d > 1.0)}'; then
+  echo "WARNUNG: Roboter stand beim Speichern ${POSE_DIST} m vom Start entfernt (festgefahren?)." >&2
+  echo "         Die Navigation startet an dieser Pose, Karte in RViz prüfen." >&2
+fi
+
 if [ "${NAV:-1}" = "0" ]; then
   echo "NAV=0: Navigation wird nicht gestartet."
   exit 0
