@@ -394,7 +394,7 @@ The perception contributor reports deviations of 3, 8 and 7 cm for three referen
 
 These are **reported/documented tests**, not tests independently executed while preparing this README.
 
-**TODO:** Provide reproducible results for the full integrated scenario: fresh build, marker visibility, detection, map localization, Nav2 goals, cage command and actual cage motion; include the test machine and simulation real-time factor if performance is discussed.
+**TODO:** Wenn du willst kurzer satz dass ein vollständiger Durhclauf funktiooniert hat.
 
 ## Known limitations
 
@@ -463,8 +463,8 @@ The existing team documentation credits the following externally sourced models;
 | Cat statue | Riley Queen | [Poly Haven – Concrete Cat Statue](https://polyhaven.com/a/concrete_cat_statue) | CC0 | Adapted for Gazebo |
 | Low Poly Earth | Craig Forster | [Blend Swap – Low Poly Earth](https://blendswap.com/blend/18286) | CC0 | Adapted for Gazebo |
 | Garden Gnome | Bhargav Kubal | [Poly Haven – Garden Gnome](https://polyhaven.com/a/garden_gnome) | CC0 | Adapted for Gazebo |
-| Vase 01 | Cole | [Gazebo Fuel – Sunken Vase](https://app.gazebosim.org/Cole/fuel/models/Sunken%20Vase) | CC 4.0 (exact variant not confirmed) | Adapted for Gazebo |
-| Vase 02 | Cole | [Gazebo Fuel – Sunken Vase 02](https://app.gazebosim.org/Cole/fuel/models/Sunken%20Vase%2002) | CC 4.0 (exact variant not confirmed) | Adapted for Gazebo |
+| Vase 01 | Cole | [Gazebo Fuel – Sunken Vase](https://app.gazebosim.org/Cole/fuel/models/Sunken%20Vase) | CC 4.0 | Adapted for Gazebo |
+| Vase 02 | Cole | [Gazebo Fuel – Sunken Vase 02](https://app.gazebosim.org/Cole/fuel/models/Sunken%20Vase%2002) | CC 4.0 | Adapted for Gazebo |
 
 ArUco markers were generated using [ArUco Marker Generator](https://chev.me/arucogen/), credited in the previous documentation to Oleg Kalachev and Andrei Korigodski. Third-party assets remain subject to their own licenses.
 
