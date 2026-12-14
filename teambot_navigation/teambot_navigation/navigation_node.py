@@ -1,9 +1,14 @@
+import time
+
 import rclpy
 
 from rclpy.node import Node
 from rclpy.action import ActionClient
+from rclpy.time import Time
+from tf2_ros import Buffer, TransformListener
 
 from nav2_msgs.action import NavigateToPose
+from nav2_msgs.srv import ManageLifecycleNodes
 from action_msgs.msg import GoalStatus
 
 from lifecycle_msgs.srv import GetState
@@ -33,6 +38,29 @@ class NavigationNode(Node):
         }
         self.create_timer(1.0, self._poll_nav2)
 
+        # Nav2 erst starten, wenn AMCL map->base_link liefert (sonst scheitert die
+        # Costmap-Aktivierung beim Hochfahren, siehe Nav2-Startfehler nach dem Mapping).
+        # Voraussetzung: Nav2 mit autostart:=false gestartet (navigation.launch.py).
+        self.declare_parameter('start_nav2_when_ready', False)
+        self.declare_parameter('tf_wait_timeout', 90.0)     # s Echtzeit
+        self.declare_parameter('nav2_start_timeout', 60.0)  # s bis Nav2 aktiv sein muss
+        self._manual_start = self.get_parameter('start_nav2_when_ready').value
+        self._start_state = 'DONE'
+        if self._manual_start:
+            self._tf_buffer = Buffer()
+            self._tf_listener = TransformListener(self._tf_buffer, self)
+            self._lm_client = self.create_client(
+                ManageLifecycleNodes,
+                '/lifecycle_manager_navigation/manage_nodes')
+            self._start_state = 'WAIT_TF'
+            self._start_t0 = time.monotonic()
+            self._state_since = time.monotonic()
+            self._tf_ok = 0
+            self._start_attempts = 0
+            self.create_timer(1.0, self._nav2_start_tick)
+            self.get_logger().info(
+                'Nav2 wird erst gestartet, wenn die Lokalisierung (map->base_link) laeuft.')
+
         # Publisher für Navigationsergebnisse
         self._status_publisher = self.create_publisher(
             NavigationStatus,
@@ -55,6 +83,70 @@ class NavigationNode(Node):
         self.get_logger().info(
             'Warte auf Ziele auf /navigation/goal ...'
         )
+
+    # ------------------------------------------------------------------ Nav2-Start
+    def _lm_command(self, command, name):
+        """Kommando an lifecycle_manager_navigation senden. False, wenn Dienst fehlt."""
+        if not self._lm_client.service_is_ready():
+            return False
+        request = ManageLifecycleNodes.Request()
+        request.command = command
+        future = self._lm_client.call_async(request)
+        self._start_state = 'CALLING'
+        self._state_since = time.monotonic()
+        self.get_logger().info(f'Nav2: Kommando {name} gesendet.')
+        future.add_done_callback(
+            lambda fut, c=command, n=name: self._on_lm_done(fut, c, n))
+        return True
+
+    def _on_lm_done(self, future, command, name):
+        try:
+            ok = bool(future.result().success)
+        except Exception as error:
+            self.get_logger().warn(f'Nav2: Kommando {name} fehlgeschlagen: {error}')
+            ok = False
+        self.get_logger().info(f'Nav2: {name} -> {"ok" if ok else "FEHLER"}')
+        self._state_since = time.monotonic()
+        if command == ManageLifecycleNodes.Request.RESET:
+            # nach dem Zuruecksetzen sofort neu starten
+            self._start_state = 'START_NOW'
+        else:
+            self._start_state = 'STARTED'
+
+    def _nav2_start_tick(self):
+        if self._start_state in ('DONE', 'CALLING'):
+            return
+        now = time.monotonic()
+
+        if self._start_state == 'WAIT_TF':
+            if self._tf_buffer.can_transform('map', 'base_link', Time()):
+                self._tf_ok += 1
+            else:
+                self._tf_ok = 0
+            timeout = self.get_parameter('tf_wait_timeout').value
+            if self._tf_ok >= 2 or (now - self._start_t0) > timeout:
+                if self._tf_ok < 2:
+                    self.get_logger().warn(
+                        'map->base_link nach Zeitlimit nicht verfuegbar, starte Nav2 trotzdem.')
+                self._start_state = 'START_NOW'
+
+        if self._start_state == 'START_NOW':
+            self._start_attempts += 1
+            self._lm_command(ManageLifecycleNodes.Request.STARTUP, 'STARTUP')
+            return
+
+        if self._start_state == 'STARTED':
+            if self._nav2_ready():
+                self.get_logger().info('Nav2 ist aktiv.')
+                self._start_state = 'DONE'
+            elif now - self._state_since > self.get_parameter('nav2_start_timeout').value:
+                if self._start_attempts >= 3:
+                    self.get_logger().error('Nav2 kam nach 3 Versuchen nicht hoch.')
+                    self._start_state = 'DONE'
+                else:
+                    self.get_logger().warn(
+                        'Nav2 nicht aktiv, setze zurueck und starte erneut ...')
+                    self._lm_command(ManageLifecycleNodes.Request.RESET, 'RESET')
 
     def publish_status(self, goal_id, status):
 

@@ -69,7 +69,10 @@ def generate_launch_description():
         launch_arguments={
             'use_sim_time': LaunchConfiguration('use_sim_time'),
             'params_file': nav2_params,
-            'autostart': LaunchConfiguration('autostart'),
+            # bei delayed_nav2 startet der navigation_node Nav2 selbst, sobald AMCL laeuft
+            'autostart': PythonExpression([
+                "'false' if '", LaunchConfiguration('delayed_nav2'),
+                "' == 'true' else '", LaunchConfiguration('autostart'), "'"]),
             'use_composition': 'False',
         }.items()
     )
@@ -106,7 +109,8 @@ def generate_launch_description():
         executable='navigation_node',
         output='screen',
         parameters=[
-            {'use_sim_time': LaunchConfiguration('use_sim_time')}
+            {'use_sim_time': LaunchConfiguration('use_sim_time'),
+             'start_nav2_when_ready': LaunchConfiguration('delayed_nav2')}
         ]
     )
 
@@ -185,6 +189,12 @@ def generate_launch_description():
             'view_from_marker',
             default_value='false',
             description='Anfahrpunkte aus den erkannten Markerpositionen berechnen'
+        ),
+
+        DeclareLaunchArgument(
+            'delayed_nav2',
+            default_value='true',
+            description='Nav2 erst starten, wenn AMCL map->base_link liefert (false = altes Verhalten)'
         ),
 
         DeclareLaunchArgument(
