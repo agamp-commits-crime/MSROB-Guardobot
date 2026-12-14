@@ -223,6 +223,10 @@ dann nicht mehr zur laufenden Simulation.
   
 ## 3D Model Sources and Credits
 
+To generate the ArUco markers the following site was used: 
+https://chev.me/arucogen/
+by Oleg Kalachev and Andrei Korigodski
+
 The following third-party 3D assets are used in the
 museum simulation.
 
