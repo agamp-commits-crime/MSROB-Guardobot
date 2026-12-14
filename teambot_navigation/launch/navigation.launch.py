@@ -5,7 +5,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, ExecuteProcess,
                             IncludeLaunchDescription, TimerAction)
-from launch.conditions import IfCondition
+from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -24,10 +24,16 @@ def generate_launch_description():
         'nav2.yaml'
     )
 
-    perception_params = os.path.join(
+    dummy_params = os.path.join(
         pkg_perception,
         'config',
         'exhibits.yaml'
+    )
+
+    aruco_params = os.path.join(
+        pkg_perception,
+        'config',
+        'aruco.yaml'
     )
 
     localization_launch = os.path.join(
@@ -68,15 +74,29 @@ def generate_launch_description():
         }.items()
     )
 
-    perception_node = Node(
+    # Echte Perception (ArUco). Der Dummy darf nicht gleichzeitig laufen (gleiches Topic).
+    aruco_detector = Node(
+        package='teambot_perception',
+        executable='aruco_detector',
+        name='aruco_detector',
+        output='screen',
+        parameters=[
+            aruco_params,
+            {'use_sim_time': LaunchConfiguration('use_sim_time')}
+        ],
+        condition=UnlessCondition(LaunchConfiguration('dummy_perception')),
+    )
+
+    dummy_publisher = Node(
         package='teambot_perception',
         executable='exhibit_publisher',
         name='exhibit_publisher',
         output='screen',
         parameters=[
-            perception_params,
+            dummy_params,
             {'use_sim_time': LaunchConfiguration('use_sim_time')}
-        ]
+        ],
+        condition=IfCondition(LaunchConfiguration('dummy_perception')),
     )
 
     navigation_node = Node(
@@ -93,8 +113,8 @@ def generate_launch_description():
         executable='mission_controller',
         output='screen',
         parameters=[
-            perception_params,
-            {'use_sim_time': LaunchConfiguration('use_sim_time')}
+            {'use_sim_time': LaunchConfiguration('use_sim_time'),
+             'scout': LaunchConfiguration('scout')}
         ],
         condition=IfCondition(LaunchConfiguration('start_mission')),
     )
@@ -117,6 +137,18 @@ def generate_launch_description():
             'start_mission',
             default_value='true',
             description='mission_controller starten (false = nur Nav2 testen)'
+        ),
+
+        DeclareLaunchArgument(
+            'dummy_perception',
+            default_value='false',
+            description='true: Dummy-Exponate statt echter ArUco-Erkennung'
+        ),
+
+        DeclareLaunchArgument(
+            'scout',
+            default_value='true',
+            description='Mission faehrt erst alle Plaetze an, damit alle Marker erkannt werden'
         ),
 
         DeclareLaunchArgument(
@@ -172,7 +204,8 @@ def generate_launch_description():
 
         localization,
         navigation,
-        perception_node,
+        aruco_detector,
+        dummy_publisher,
         navigation_node,
         mission_controller,
         remove_dock,

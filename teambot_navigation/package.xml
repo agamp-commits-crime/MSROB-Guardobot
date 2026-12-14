@@ -16,6 +16,9 @@
   <depend>action_msgs</depend>
   <depend>lifecycle_msgs</depend>
   <depend>std_msgs</depend>
+  <depend>std_srvs</depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>teambot_bringup</exec_depend>
   <depend>teambot_interfaces</depend>
   <depend>vision_msgs</depend>
   
