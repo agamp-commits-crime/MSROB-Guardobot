@@ -33,6 +33,10 @@ install(PROGRAMS
   scripts/mapping_tour.py
   scripts/new_round.sh
   DESTINATION lib/${PROJECT_NAME})
+# von mapping_tour.py importiert
+install(FILES
+  scripts/frontier_search.py
+  DESTINATION lib/${PROJECT_NAME})
 install(
   DIRECTORY scripts/
   DESTINATION share/${PROJECT_NAME}/scripts

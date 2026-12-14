@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
-# Neue Runde (Extra-Schwierigkeit "jede Runde neu kartieren"), vollautomatisch:
+# Neue Runde: Museum automatisch kartieren, danach Navigation auf der neuen Karte.
 #
-#   1. Kartierrunde: SLAM Toolbox + Nav2 + mapping_tour.py (mapping.launch.py auto:=true).
-#      Der Roboter fährt das Museum ab, kehrt zum Start zurück und speichert die Karte.
-#   2. Danach startet die Navigation (teambot_navigation/navigation.launch.py) auf der
-#      neuen Karte. AMCL beginnt an der Pose, die save_map.sh beim Speichern notiert hat.
+#   1. mapping.launch.py auto:=true: erkunden, zum Start zurück, Karte speichern
+#   2. navigation.launch.py mit der neuen Karte, AMCL startet an der gespeicherten Pose
 #
-# Voraussetzung: Die Simulation läuft schon in einem eigenen Terminal und bleibt offen,
-# damit der Nullpunkt der Karte (odom = Spawnpunkt) in allen Runden gleich bleibt:
+# Die Simulation läuft in einem eigenen Terminal weiter, damit der Nullpunkt der
+# Karte in allen Runden gleich bleibt:
 #   Terminal 1:  ros2 launch teambot_bringup sim.launch.py rviz:=false teleop:=false
 #   Terminal 2:  cd ~/msrob_ws && ros2 run teambot_bringup new_round.sh
-# Navigation/Lokalisierung einer früheren Runde vorher mit Strg+C beenden.
+# Navigation der vorigen Runde vorher beenden.
 #
-# Optionen (Umgebungsvariablen):
-#   NAV=0      nur kartieren, Navigation nicht starten
-#   RVIZ=0     kein Mapping-RViz während der Kartierrunde
-#   NAV_ARGS="start_mission:=false"   zusätzliche Argumente für navigation.launch.py
+# Umgebungsvariablen:
+#   NAV=0                nur kartieren
+#   STRATEGY=waypoints   feste Wegpunkte statt Exploration
+#   RVIZ=0               ohne Mapping-RViz
+#   NAV_ARGS="..."       zusätzliche Argumente für navigation.launch.py
 set -euo pipefail
 
 source_ws_hint() {
@@ -60,7 +59,8 @@ echo "=== Kartierrunde startet ($(date +%H:%M:%S)), Karte -> $MAP_DIR ==="
 RVIZ_ARG="true"
 [ "${RVIZ:-1}" = "0" ] && RVIZ_ARG="false"
 ros2 launch teambot_bringup mapping.launch.py sim:=false auto:=true \
-  shutdown_when_done:=true slam_delay:=0.0 map_rviz:="$RVIZ_ARG" map_dir:="$MAP_DIR" || true
+  shutdown_when_done:=true slam_delay:=0.0 map_rviz:="$RVIZ_ARG" map_dir:="$MAP_DIR" \
+  strategy:="${STRATEGY:-explore}" || true
 
 # Erfolg erkennen: save_map.sh hat eine frische museum_map_pose.yaml geschrieben
 if [ ! -f "$POSE_FILE" ] || [ "$(stat -c %Y "$POSE_FILE")" -lt "$START" ]; then

@@ -1,34 +1,27 @@
-# Feste Hindernisse, die save_map.sh nach JEDEM Speichern in die Karte einträgt
-# (scripts/apply_map_fixes.py). Ersetzt das Nachbessern von Hand (früher
-# scripts/fix_piano.py für Museum2 – das Klavier gibt es in Museum3 nicht mehr).
+# Feste Hindernisse, die save_map.sh nach dem Speichern in die Karte einträgt
+# (scripts/apply_map_fixes.py).
 #
-# Warum: Die Karte soll alles zeigen, woran der Roboter wirklich anstößt.
-#  - Die fünf Ausstellungs-Podeste (1 x 1 m, 0,20 m hoch) sind nur knapp höher
-#    als das Lidar (ca. 0,19 m). Kippt der Roboter beim Fahren minimal, gehen
-#    Strahlen darüber hinweg, und sie fehlen stellenweise in der Karte.
+# Die Karte soll alles zeigen, woran der Roboter anstößt:
+#  - Die Podeste (1 x 1 m, 0,20 m hoch) sind kaum höher als das Lidar (ca. 0,19 m)
+#    und fehlen deshalb stellenweise.
 #  - Das Lidar sieht Museum3.dae, der Roboter stößt an Museum3collision.dae.
-#    Die Kollisionskörper der Säulenpaare sind ein Block über beide Säulen und
-#    bis zu 0,18 m größer als das, was das Lidar sieht.
-# Nav2 und der mission_controller (Anfahrpunkt mit Mindestabstand) brauchen
-# beides vollständig.
+#    Bei den Säulenpaaren ist der Kollisionsblock bis zu 0,18 m größer.
 #
-# Koordinaten: Gazebo-Welt (wie MUSEUM_INTERFACE.md), Meter / Radiant.
-# x/y = Mitte, sx/sy = Größe, yaw = Drehung um z. Umrechnung in den map-Frame
-# über den Spawnpunkt (= Nullpunkt der Karte). Werte am 13.12. aus den Meshes
-# ausgelesen. Ändert sich das Museum, diese Liste anpassen (oder MAP_FIXES=0).
+# Koordinaten in der Gazebo-Welt (Meter, Radiant): x/y = Mitte, sx/sy = Größe,
+# yaw = Drehung um z. Umrechnung in den map-Frame über den Spawnpunkt.
+# Werte aus den Meshes, bei Änderungen am Museum anpassen.
 
 spawn: {x: 13.38, y: -7.11, yaw: 0.0}   # muss zu sim.launch.py passen
 
 boxes:
-  # --- Ausstellungs-Podeste aus Museum3.dae (Unterkante 0,0 m, Oberkante 0,2 m)
+  # Podeste aus Museum3.dae (0 bis 0,2 m hoch)
   - {name: podest_1, x: 14.013, y: -2.011, sx: 1.0, sy: 1.0, yaw: 0.0}
   - {name: podest_2, x: 21.387, y: -2.507, sx: 1.0, sy: 1.0, yaw: 0.0}
   - {name: podest_3, x: 17.236, y: -8.421, sx: 1.0, sy: 1.0, yaw: 0.0}
   - {name: podest_4, x: 4.510,  y: -8.421, sx: 1.0, sy: 1.0, yaw: 0.0}
   - {name: podest_5, x: 7.169,  y: -2.507, sx: 1.0, sy: 1.0, yaw: 0.0}
 
-  # --- Kollisionskörper aus Museum3collision.dae in Roboterhöhe (ohne Boden;
-  #     die Podeste dort entsprechen den Einträgen oben)
+  # Kollisionskörper aus Museum3collision.dae in Roboterhöhe (ohne Boden und Podeste)
   - {name: Cube_014, x: 13.671, y: -8.764, sx: 1.626, sy: 1.455, yaw: 0.0000}   # Bank unten Mitte
   - {name: Cube_019, x: 11.010, y: -7.337, sx: 0.657, sy: 0.635, yaw: 0.0000}   # Rundvitrine
   - {name: Cube_016, x: 11.010, y: -5.507, sx: 0.657, sy: 0.635, yaw: 0.0000}   # Rundvitrine

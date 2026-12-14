@@ -1,28 +1,15 @@
-"""Lokalisierung auf der gespeicherten Museumskarte (Nav2 Map Server + AMCL).
+"""Lokalisierung auf der gespeicherten Karte (Nav2 Map Server + AMCL).
 
-Schnittstelle Mapping -> Navigation:
-  - lädt maps/museum_map.yaml (oder map:=...) in den Nav2 Map Server -> Topic /map
-  - AMCL veröffentlicht map -> odom, die Simulation odom -> base_link
-  - Initialpose über initial_x / initial_y / initial_yaw (im map-Frame)
+Der Map Server lädt maps/museum_map.yaml (oder map:=...), AMCL sendet map -> odom.
+Startpose über initial_x/y/yaw im map-Frame oder use_saved_pose:=true.
 
 Beispiele:
-  # Test allein: Simulation + Lokalisierung + RViz
   ros2 launch teambot_bringup localization.launch.py
-
-  # Aus dem Navigations-Launch einbinden (Simulation läuft dort schon):
   ros2 launch teambot_bringup localization.launch.py sim:=false map_rviz:=false start_delay:=0.0
+  ros2 launch teambot_bringup localization.launch.py map:=/pfad/karte.yaml initial_x:=1.0
+  ros2 launch teambot_bringup localization.launch.py sim:=false use_saved_pose:=true
 
-  # Andere Karte / andere Startpose:
-  ros2 launch teambot_bringup localization.launch.py \
-      map:=/pfad/zu/museum_map_runde2.yaml initial_x:=1.0 initial_y:=0.5 initial_yaw:=1.57
-
-  # Neue Runde bei laufender Simulation: Startpose = Pose beim Speichern der Karte
-  # (save_map.sh schreibt sie nach maps/museum_map_pose.yaml)
-  ros2 launch teambot_bringup localization.launch.py sim:=false start_delay:=0.0 \
-      use_saved_pose:=true
-
-Nie gleichzeitig mit mapping.launch.py starten: SLAM Toolbox veröffentlicht
-ebenfalls map -> odom.
+Nicht zusammen mit mapping.launch.py starten, beide senden map -> odom.
 """
 import math
 import os
@@ -40,11 +27,10 @@ from launch_ros.actions import Node
 
 
 def _saved_pose(map_yaml, logger):
-    """Pose aus <karte>_pose.yaml (von save_map.sh) lesen, sonst None.
+    """Pose aus <karte>_pose.yaml (schreibt save_map.sh) lesen, sonst None.
 
-    Gesucht wird neben der angegebenen Karte und neben der echten Datei
-    (bei colcon build --symlink-install zeigt install/ in den Quellordner,
-    dort schreibt save_map.sh auch eine neu angelegte Pose-Datei hin).
+    Gesucht wird neben der Karte und neben dem Ziel des Symlinks
+    (--symlink-install), weil save_map.sh in den Quellordner schreibt.
     """
     candidates = []
     for path in (map_yaml, os.path.realpath(map_yaml)):
@@ -67,14 +53,10 @@ def _saved_pose(map_yaml, logger):
 
 
 def _simulation(context):
-    """sim.launch.py nur laden, wenn sim:=true.
+    """sim.launch.py nur bei sim:=true einbinden.
 
-    sim.launch.py würfelt die Ausstellung schon beim LADEN neu
-    (random_spawn.py, überschreibt ~/.ros/museum/current_layout.yaml).
-    Ein Include mit IfCondition(sim) lädt ROS 2 Launch trotzdem (beim Prüfen
-    der Launch-Argumente). Bei sim:=false – z. B. aus dem Navigations-Launch
-    oder bei einer neuen Runde – passte die Layout-Datei dann nicht mehr zur
-    laufenden Simulation. So wird sie nur angefasst, wenn wir wirklich starten.
+    sim.launch.py würfelt das Layout schon beim Laden (current_layout.yaml).
+    Ein Include mit IfCondition würde trotzdem geladen, deshalb OpaqueFunction.
     """
     if LaunchConfiguration('sim').perform(context).strip().lower() not in ('true', '1', 'yes'):
         return []
@@ -84,10 +66,8 @@ def _simulation(context):
         launch_arguments={
             'use_sim_time': LaunchConfiguration('use_sim_time'),
             'teleop': LaunchConfiguration('teleop'),
-            # Achtung: In Jazzy gilt dieser Wert danach auch in DIESER Datei
-            # (Include ohne Scope). Darum heißt unser eigener Schalter 'map_rviz'.
-            # Ein GroupAction-Scope geht nicht: Er bricht die verzögerten
-            # Controller-Spawner im TB4-Spawn ('namespace' does not exist).
+            # Das Argument gilt ohne Scope auch in dieser Datei, daher heißt
+            # unser eigenes 'map_rviz'. GroupAction stört die TB4-Spawner.
             'rviz': 'false',
         }.items())]
 
@@ -95,8 +75,8 @@ def _simulation(context):
 def _localization_nodes(context):
     """Map Server, AMCL und Lifecycle Manager.
 
-    Als OpaqueFunction, damit die Launch-Argumente sauber in float/bool
-    umgewandelt werden (z. B. initial_x:=1 statt 1.0 funktioniert auch).
+    OpaqueFunction, damit die Argumente als float/bool ankommen
+    (initial_x:=1 geht dann auch).
     """
     def arg(name):
         return LaunchConfiguration(name).perform(context)
@@ -136,7 +116,7 @@ def _localization_nodes(context):
             'initial_pose.yaw': yaw,
         }])
 
-    # Map Server und AMCL sind Lifecycle-Nodes: der Manager macht configure + activate.
+    # Map Server und AMCL sind Lifecycle-Nodes, der Manager aktiviert sie.
     lifecycle = Node(
         package='nav2_lifecycle_manager', executable='lifecycle_manager',
         name='lifecycle_manager_localization', output='screen',
@@ -154,8 +134,7 @@ def generate_launch_description():
 
     use_sim_time = LaunchConfiguration('use_sim_time')
 
-    # Gleiche RViz-Config wie beim Mapping: Fixed Frame map, Karte, Scan,
-    # Werkzeug "2D Pose Estimate" für die Initialpose.
+    # Gleiche RViz-Konfiguration wie beim Mapping.
     rviz = Node(
         package='rviz2', executable='rviz2', output='screen',
         arguments=['-d', os.path.join(pkg, 'rviz', 'mapping.rviz')],
@@ -201,7 +180,7 @@ def generate_launch_description():
             description='Sekunden bis zum Start (Roboter wird in sim.launch.py nach 5 s '
                         'gespawnt); mit sim:=false auf 0.0 setzen'),
 
-        # Simulation (Welt + TB4 + Bridge) aus Exercise 1, ohne deren RViz und Teleop.
+        # Simulation ohne deren RViz
         OpaqueFunction(function=_simulation),
         TimerAction(period=LaunchConfiguration('start_delay'),
                     actions=[OpaqueFunction(function=_localization_nodes), rviz]),
