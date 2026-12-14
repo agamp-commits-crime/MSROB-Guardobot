@@ -220,3 +220,20 @@ dann nicht mehr zur laufenden Simulation.
 - Die Ladestation wird beim Kartieren wie beim Navigieren entfernt (`remove_dock:=false` lässt sie stehen).
 - Lidar-Höhe ca. 0,19 m: Alles, was nur darüber liegt (Exponate, Ständer, Vitrinenglas),
   fehlt in der Karte.
+  
+## 3D Model Sources and Credits
+
+The following third-party 3D assets are used in the
+museum simulation.
+
+| Asset | Author | Source | License | Modifications |
+|---|---|---|---|---|
+| Banana | Alexander  Shulha | [Poly Haven Bananas 1K]([URL](https://polyhaven.com/a/bananas)) | CC0 | Adapted for Gazebo |
+| Cat Statue | Riley Queen | [Poly Haven Concrete Cat Statue 1K]([URL](https://polyhaven.com/a/concrete_cat_statue)) | CC0 | Adapted for Gazebo |
+| Low Poly Earth | Craig Forster | [blendswap.com Low Poly Earth]([URL](https://blendswap.com/blend/18286)) | CC0 | Adapted for Gazebo |
+| Garden Gnome | Bhargav Kubal | [Poly Haven Garden Gnome 1K]([URL](https://polyhaven.com/a/garden_gnome)) | CC0 | Adapted for Gazebo |
+| Vase 01 | Cole | [Gazebosim Sunken Vase]([URL](https://app.gazebosim.org/Cole/fuel/models/Sunken%20Vase)) | CC 4.0 | Adapted for Gazebo |
+| Vase 02 | Cole | [Gazebosim Sunken Vase 02]([URL](https://app.gazebosim.org/Cole/fuel/models/Sunken%20Vase%2002)) | CC 4.0 | Adapted for Gazebo |
+
+All third-party assets remain subject to their
+respective original licenses.
