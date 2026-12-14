@@ -2,7 +2,6 @@
 
 Autonomous museum exploration and exhibit security in a **ROS 2 Jazzy / Gazebo Harmonic** simulation using a **TurtleBot4**.
 
-> **Documentation status:** This README describes the implementation visible in the repository and the behavior documented by the team. Source-code presence does **not** establish that the complete autonomous mission has been successfully tested end to end. Items requiring confirmation are marked **TODO**.
 
 ## Project overview
 
@@ -392,7 +391,7 @@ These are **reported/documented tests**, not tests independently executed while 
 - **Simulation speed:** Exploration timeouts use wall time in relevant scripts and may need adjustment when Gazebo runs much slower than real time.
 - **Dynamic layout file:** `~/.ros/museum/current_layout.yaml` is overwritten on each simulation startup, describes the initial layout, and does not confirm successful Gazebo loading or later object movements.
 - **Fixed viewpoints and locations:** The mission's exhibition viewpoints are defined for the current museum geometry; changing that geometry may require updates.
-- **License metadata:** Several `package.xml` files still have `TODO` license declarations; this must be resolved before claiming a repository-wide software license.
+
 
 ## Reused components and project contributions
 
@@ -418,7 +417,7 @@ These are **reported/documented tests**, not tests independently executed while 
 
 Johannes identifies the mapping and localization launch files, tuned SLAM/AMCL parameters, frontier search extensions (morphological opening, BFS clearance, goal clearance and scoring, stalled-goal blacklist), map saving and correction scripts, new-round orchestration, initial-pose helper, mapping RViz configuration and offline simulator as his mapping contributions. The team reports comparing m-explore-ros2 without using it.
 
-These are **repository-level contributions**, not a verified attribution of work to individual students. **TODO:** Have the team confirm authorship of each subsystem and add individual responsibilities if required by the course.
+
 
 ## AI tool usage
 
@@ -426,7 +425,7 @@ The team reports the following development-time AI usage. The runtime ArUco dete
 
 | Tool | Component / contributor | Actual use | Verification reported |
 | --- | --- | --- | --- |
-| ChatGPT (OpenAI) | Museum / README contributor | Code assistance, explanations of Blender workflows, drafting and revising the README | TODO: describe code and documentation checks if applicable. |
+| ChatGPT (OpenAI) | Museum / README contributor | Code assistance world generation, cage movement, random spawns, explanations of Blender workflows, drafting and revising the README |
 | Claude (Anthropic) | Mapping / Johannes | Drafting and revising mapping code, selecting and tuning SLAM Toolbox/AMCL parameters, debugging TF, layout re-randomization and column-pair map offsets, setup guides | Contributor reports running every change in Gazebo on Ubuntu, checking maps in RViz, offline exploration testing and team pull requests. |
 | Claude (Anthropic) | Perception | Drafting `aruco_detector.py`, debugging TF extrapolation errors (pending buffer and `tf_wait`) | Contributor reports simulation testing and marker position deviations below 10 cm. |
 | TODO | Navigation / mission and any remaining contributors | Confirm actual AI use or explicitly state none, if applicable. | TODO |
@@ -443,8 +442,8 @@ The existing team documentation credits the following externally sourced models;
 | Cat statue | Riley Queen | [Poly Haven – Concrete Cat Statue](https://polyhaven.com/a/concrete_cat_statue) | CC0 | Adapted for Gazebo |
 | Low Poly Earth | Craig Forster | [Blend Swap – Low Poly Earth](https://blendswap.com/blend/18286) | CC0 | Adapted for Gazebo |
 | Garden Gnome | Bhargav Kubal | [Poly Haven – Garden Gnome](https://polyhaven.com/a/garden_gnome) | CC0 | Adapted for Gazebo |
-| Vase 01 | Cole | [Gazebo Fuel – Sunken Vase](https://app.gazebosim.org/Cole/fuel/models/Sunken%20Vase) | TODO: exact CC 4.0 variant | Adapted for Gazebo |
-| Vase 02 | Cole | [Gazebo Fuel – Sunken Vase 02](https://app.gazebosim.org/Cole/fuel/models/Sunken%20Vase%2002) | TODO: exact CC 4.0 variant | Adapted for Gazebo |
+| Vase 01 | Cole | [Gazebo Fuel – Sunken Vase](https://app.gazebosim.org/Cole/fuel/models/Sunken%20Vase) | CC 4.0 | Adapted for Gazebo |
+| Vase 02 | Cole | [Gazebo Fuel – Sunken Vase 02](https://app.gazebosim.org/Cole/fuel/models/Sunken%20Vase%2002) | CC 4.0 | Adapted for Gazebo |
 
 ArUco markers were generated using [ArUco Marker Generator](https://chev.me/arucogen/), credited in the previous documentation to Oleg Kalachev and Andrei Korigodski. Third-party assets remain subject to their own licenses.
 
