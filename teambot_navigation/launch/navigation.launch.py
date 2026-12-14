@@ -7,7 +7,7 @@ from launch.actions import (DeclareLaunchArgument, ExecuteProcess,
                             IncludeLaunchDescription, TimerAction)
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 
 
@@ -84,7 +84,9 @@ def generate_launch_description():
             aruco_params,
             {'use_sim_time': LaunchConfiguration('use_sim_time')}
         ],
-        condition=UnlessCondition(LaunchConfiguration('dummy_perception')),
+        condition=IfCondition(PythonExpression([
+            "'", LaunchConfiguration('start_perception'), "' == 'true' and '",
+            LaunchConfiguration('dummy_perception'), "' != 'true'"])),
     )
 
     dummy_publisher = Node(
@@ -116,7 +118,9 @@ def generate_launch_description():
             {'use_sim_time': LaunchConfiguration('use_sim_time'),
              'scout': LaunchConfiguration('scout'),
              'scout_order': LaunchConfiguration('scout_order'),
-             'detour_limit': LaunchConfiguration('detour_limit')}
+             'detour_limit': LaunchConfiguration('detour_limit'),
+             'reset_perception': LaunchConfiguration('reset_perception'),
+             'view_from_marker': LaunchConfiguration('view_from_marker')}
         ],
         condition=IfCondition(LaunchConfiguration('start_mission')),
     )
@@ -163,6 +167,24 @@ def generate_launch_description():
             'detour_limit',
             default_value='2.0',
             description='Sichern auf dem Weg: max. Umweg in m (z.B. 2.0), 0.0 = aus'
+        ),
+
+        DeclareLaunchArgument(
+            'start_perception',
+            default_value='true',
+            description='aruco_detector hier starten (false, wenn er schon vom Mapping laeuft)'
+        ),
+
+        DeclareLaunchArgument(
+            'reset_perception',
+            default_value='true',
+            description='Perception beim Missionsstart zuruecksetzen (false: Marker aus dem Mapping behalten)'
+        ),
+
+        DeclareLaunchArgument(
+            'view_from_marker',
+            default_value='false',
+            description='Anfahrpunkte aus den erkannten Markerpositionen berechnen'
         ),
 
         DeclareLaunchArgument(

@@ -80,6 +80,11 @@ class MissionController(Node):
         # Sichern auf dem Weg: Objekt mit Umweg < detour_limit (m) vorziehen, 0 = aus (klassisch)
         self.declare_parameter(
             'detour_limit', 2.0, ParameterDescriptor(dynamic_typing=True))
+        # Perception beim Missionsstart zuruecksetzen (false = Erkennungen aus der
+        # Kartierrunde behalten, dann entfaellt das Erkunden fuer bereits gesehene Marker)
+        self.declare_parameter('reset_perception', True)
+        # Anfahrpunkt immer aus der Markerposition berechnen statt feste Blickpunkte
+        self.declare_parameter('view_from_marker', False)
 
         self.max_attempts = self.get_parameter('max_attempts').value
         self.marker_values = self.load_marker_values()
@@ -185,7 +190,12 @@ class MissionController(Node):
             return
 
         if not self.reset_requested:
-            if self.reset_client.service_is_ready():
+            if not self.get_parameter('reset_perception').value:
+                self.get_logger().info(
+                    'Kein Perception-Reset, bereits erkannte Marker bleiben erhalten.')
+                self.reset_requested = True
+                self.reset_done = True
+            elif self.reset_client.service_is_ready():
                 self.reset_requested = True
                 fut = self.reset_client.call_async(Trigger.Request())
                 fut.add_done_callback(self.on_reset_done)
@@ -338,11 +348,12 @@ class MissionController(Node):
     def target_pose(self, obj):
         """Anfahrpunkt (x, y, yaw) und Platznummer (oder None) fuer ein Objekt."""
         n, d = self.nearest_place(obj['x'], obj['y'])
-        if d < 1.5:
+        near = d < 1.5      # Kaefig n gehoert zum Platz n (feste Zuordnung der Welt)
+        if near and not self.get_parameter('view_from_marker').value:
             gx, gy, gyaw = self.place_view(n)
             return gx, gy, gyaw, n
         gx, gy, gyaw = self.standoff_pose(obj['x'], obj['y'])
-        return gx, gy, gyaw, None
+        return gx, gy, gyaw, (n if near else None)
 
     def secure_next(self):
         todo = [o for o in self.known.values() if not o['secured'] and not o['skipped']]
