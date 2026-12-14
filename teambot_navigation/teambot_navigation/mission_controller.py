@@ -1,10 +1,13 @@
+import itertools
 import math
 import re
+import time
 
 import rclpy
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from nav_msgs.msg import OccupancyGrid
+from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.time import Time
@@ -72,6 +75,11 @@ class MissionController(Node):
         self.declare_parameter('cage_down', -4.8)
         self.declare_parameter('max_attempts', 3)
         self.declare_parameter('start_delay', 3.0)
+        # Erkundungsreihenfolge: 'optimal' (kuerzeste Gesamtstrecke) oder 'nearest' (naechster Platz)
+        self.declare_parameter('scout_order', 'optimal')
+        # Sichern auf dem Weg: Objekt mit Umweg < detour_limit (m) vorziehen, 0 = aus (klassisch)
+        self.declare_parameter(
+            'detour_limit', 2.0, ParameterDescriptor(dynamic_typing=True))
 
         self.max_attempts = self.get_parameter('max_attempts').value
         self.marker_values = self.load_marker_values()
@@ -103,6 +111,9 @@ class MissionController(Node):
         self.wait_since = self.get_clock().now()
         self._dwell_timer = None
         self._cage_timers = []
+        self.t_start = None
+        self.w_start = None
+        self.t_scout = None
 
         self.create_timer(1.0, self.startup_tick)
 
@@ -198,7 +209,13 @@ class MissionController(Node):
             self.get_logger().warn(f'Perception-Reset fehlgeschlagen: {e}')
         self.reset_done = True
 
+    def elapsed(self):
+        sim = (self.get_clock().now() - self.t_start).nanoseconds / 1e9
+        return sim, time.monotonic() - self.w_start
+
     def begin_mission(self):
+        self.t_start = self.get_clock().now()
+        self.w_start = time.monotonic()
         self.publish_status('MISSION_STARTED')
         if self.get_parameter('scout').value:
             self.phase = 'SCOUT'
@@ -262,17 +279,25 @@ class MissionController(Node):
         return any(math.hypot(o['x'] - sx, o['y'] - sy) < 1.0
                    for o in self.known.values())
 
+    def best_first_place(self, cand, rx, ry):
+        """Erster Platz der kuerzesten Rundreise (Luftlinie) durch alle uebrigen Plaetze."""
+        best = None
+        for perm in itertools.permutations(cand):
+            px, py, total = rx, ry, 0.0
+            for n in perm:
+                vx, vy, _ = self.place_view(n)
+                total += math.hypot(vx - px, vy - py)
+                px, py = vx, vy
+            if best is None or total < best[0]:
+                best = (total, perm[0])
+        return best[1]
+
     def scout_next(self):
         if len(self.known) >= self.get_parameter('expected_stands').value:
             self.begin_secure()
             return
         rx, ry = self.robot_xy()
-        cand = []
-        for n in PLACES:
-            if n in self.visited or self.covered(n):
-                continue
-            vx, vy, vyaw = self.place_view(n)
-            cand.append((math.hypot(vx - rx, vy - ry), n))
+        cand = [n for n in PLACES if n not in self.visited and not self.covered(n)]
         if not cand:
             missing = len(PLACES) - len(self.known)
             if missing > 0:
@@ -281,7 +306,11 @@ class MissionController(Node):
                     'Weiter mit den erkannten.')
             self.begin_secure()
             return
-        _, n = min(cand)
+        if self.get_parameter('scout_order').value == 'optimal':
+            n = self.best_first_place(cand, rx, ry)
+        else:
+            n = min(cand, key=lambda k: math.hypot(
+                self.place_view(k)[0] - rx, self.place_view(k)[1] - ry))
         vx, vy, vyaw = self.place_view(n)
         self.get_logger().info(f'Erkunde Platz {n}.')
         self.publish_status('SCOUTING')
@@ -298,6 +327,7 @@ class MissionController(Node):
     # ------------------------------------------------------------------ Phase 2: Sichern
     def begin_secure(self):
         self.phase = 'SECURE'
+        self.t_scout = self.elapsed()
         objs = sorted(self.known.values(), key=lambda o: o['value'], reverse=True)
         self.get_logger().info('Phase 2: Objekte nach Wert sichern. Reihenfolge:')
         for o in objs:
@@ -305,18 +335,41 @@ class MissionController(Node):
                 f"  {o['name']}: {o['value']} bei ({o['x']:.2f}, {o['y']:.2f})")
         self.secure_next()
 
+    def target_pose(self, obj):
+        """Anfahrpunkt (x, y, yaw) und Platznummer (oder None) fuer ein Objekt."""
+        n, d = self.nearest_place(obj['x'], obj['y'])
+        if d < 1.5:
+            gx, gy, gyaw = self.place_view(n)
+            return gx, gy, gyaw, n
+        gx, gy, gyaw = self.standoff_pose(obj['x'], obj['y'])
+        return gx, gy, gyaw, None
+
     def secure_next(self):
         todo = [o for o in self.known.values() if not o['secured'] and not o['skipped']]
         if not todo:
             self.finish_mission()
             return
-        obj = max(todo, key=lambda o: o['value'])
-        n, d = self.nearest_place(obj['x'], obj['y'])
-        if d < 1.5:
-            gx, gy, gyaw = self.place_view(n)
-        else:
-            n = None
-            gx, gy, gyaw = self.standoff_pose(obj['x'], obj['y'])
+        main = max(todo, key=lambda o: o['value'])
+        obj = main
+        limit = float(self.get_parameter('detour_limit').value)
+        if limit > 0.0 and len(todo) > 1:
+            rx, ry = self.robot_xy()
+            ax, ay, _, _ = self.target_pose(main)
+            best = None
+            for o in todo:
+                if o is main:
+                    continue
+                bx, by, _, _ = self.target_pose(o)
+                detour = (math.hypot(bx - rx, by - ry) + math.hypot(ax - bx, ay - by)
+                          - math.hypot(ax - rx, ay - ry))
+                if detour < limit and (best is None or detour < best[0]):
+                    best = (detour, o)
+            if best is not None:
+                obj = best[1]
+                self.get_logger().info(
+                    f"Zwischenziel: {obj['name']} ({obj['value']}) liegt auf dem Weg zu "
+                    f"{main['name']} ({main['value']}), Umweg {best[0]:.1f} m.")
+        gx, gy, gyaw, n = self.target_pose(obj)
         self.get_logger().info(
             f"Neues Ziel: {obj['name']} (Wert {obj['value']}), Platz {n}")
         self.start_task({'kind': 'secure', 'obj': obj, 'place': n,
@@ -432,6 +485,15 @@ class MissionController(Node):
         self.get_logger().info('Mission abgeschlossen!')
         self.get_logger().info(f'Gesicherte Objekte: {secured}')
         self.get_logger().info(f'Uebersprungene Objekte: {skipped}')
+        sim_t, wall_t = self.elapsed()
+        scout_sim = self.t_scout[0] if self.t_scout else 0.0
+        scout_wall = self.t_scout[1] if self.t_scout else 0.0
+        self.get_logger().info(
+            f'ZEIT: Erkunden {scout_sim:.0f} s / Sichern {sim_t - scout_sim:.0f} s / '
+            f'gesamt {sim_t:.0f} s (Simzeit); Echtzeit: {scout_wall:.0f} / '
+            f'{wall_t - scout_wall:.0f} / {wall_t:.0f} s '
+            f"[scout_order={self.get_parameter('scout_order').value}, "
+            f"detour_limit={self.get_parameter('detour_limit').value}]")
         self.publish_status('MISSION_COMPLETED')
 
     # ------------------------------------------------------------------ Anfahrpunkt (Rueckfall)

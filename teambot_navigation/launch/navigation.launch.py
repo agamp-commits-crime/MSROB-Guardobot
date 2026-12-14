@@ -114,7 +114,9 @@ def generate_launch_description():
         output='screen',
         parameters=[
             {'use_sim_time': LaunchConfiguration('use_sim_time'),
-             'scout': LaunchConfiguration('scout')}
+             'scout': LaunchConfiguration('scout'),
+             'scout_order': LaunchConfiguration('scout_order'),
+             'detour_limit': LaunchConfiguration('detour_limit')}
         ],
         condition=IfCondition(LaunchConfiguration('start_mission')),
     )
@@ -149,6 +151,18 @@ def generate_launch_description():
             'scout',
             default_value='true',
             description='Mission faehrt erst alle Plaetze an, damit alle Marker erkannt werden'
+        ),
+
+        DeclareLaunchArgument(
+            'scout_order',
+            default_value='optimal',
+            description="Erkundungsreihenfolge: 'optimal' (kuerzeste Strecke) oder 'nearest'"
+        ),
+
+        DeclareLaunchArgument(
+            'detour_limit',
+            default_value='2.0',
+            description='Sichern auf dem Weg: max. Umweg in m (z.B. 2.0), 0.0 = aus'
         ),
 
         DeclareLaunchArgument(
