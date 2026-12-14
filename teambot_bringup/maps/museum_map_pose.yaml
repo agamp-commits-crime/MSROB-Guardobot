@@ -1,6 +1,6 @@
 # Roboterpose beim Speichern der Karte, map-Frame (Meter, Radiant).
 # Geschrieben von save_map.sh, gelesen von localization.launch.py use_saved_pose:=true
-x: -0.081
-y: -0.136
-yaw: 0.2405
-saved: 2026-12-14_00-12-52
+x: -0.167
+y: 0.116
+yaw: -0.2061
+saved: 2026-12-14_22-11-12
