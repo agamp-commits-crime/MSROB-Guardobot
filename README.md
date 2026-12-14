@@ -116,7 +116,7 @@ Compared, but not used: m-explore-ros2 (https://github.com/robo-friends/m-explor
 
 | Tool | Used for | How the result was checked |
 |---|---|---|
-| Claude (Anthropic, claude.ai) | Drafting and revising the mapping code, choosing and tuning SLAM Toolbox/AMCL parameters, debugging (TF tree, layout re-randomizing on every launch, map offsets at the column pairs), setup guides | Every change was run in Gazebo on our Ubuntu machine and the maps were checked in RViz. The exploration was also tested with the offline simulator. Changes went through pull requests in the team. |
+| Claude (Anthropic, claude.ai) | Implementation and revising the mapping code, choosing and tuning SLAM Toolbox/AMCL parameters, debugging (TF tree, layout re-randomizing on every launch, map offsets at the column pairs), setup guides | Every change was run in Gazebo on our Ubuntu machine and the maps were checked in RViz. The exploration was also tested with the offline simulator. Changes went through pull requests in the team. |
 
 ### Installation
 
