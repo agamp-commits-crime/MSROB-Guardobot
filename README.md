@@ -489,9 +489,10 @@ ArUco markers were generated using [ArUco Marker Generator](https://chev.me/aruc
 
 ## Backup demonstration video
 
-**TODO — Required for submission:** Add an accessible link to a recording of the working project.
+https://cloud.technikum-wien.at/s/Z6GcPEQ7L6RFqnE
 
-`[Backup demonstration video](REPLACE_WITH_VIDEO_URL)`
+Sped-up compilation of complete runs (frontier mapping followed by the mission, random exhibit placement). Screen capture of Gazebo, RViz and the terminal.
+In the last run one cage stays up because one marker was not confirmed (see Known limitations).
 
 ## Additional documentation
 
