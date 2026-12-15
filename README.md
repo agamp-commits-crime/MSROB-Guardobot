@@ -9,7 +9,7 @@ Guardobot is a simulated museum security robot. Its environment contains five fi
 
 The project combines museum simulation, SLAM, autonomous exploration, localization, Nav2 navigation, camera-based ArUco detection and a mission controller. The intended autonomous workflow is to discover marked exhibition locations, rank detected exhibits by their associated values, drive to appropriate viewpoints and command the corresponding security cages to lower. A configurable detour mechanism may secure a nearby exhibit on the way to a higher-priority target.
 
-The code also includes a **dummy-perception mode** that publishes configured detections for testing without camera-based ArUco detection. The complete system's reliability and end-to-end validation must still be confirmed by the team.
+The code also includes a **dummy-perception mode** that publishes configured detections for testing without camera-based ArUco detection. End-to-end runs of the complete chain are reported under *Tests and verification*; reliability is limited by the known limitations below.
 
 ## Main features
 
@@ -409,7 +409,7 @@ These are **reported/documented tests**, not tests independently executed while 
 - **Nav2 startup during mapping:** In one run the Nav2 lifecycle startup hung during automatic mapping and the run was aborted. `mapping_tour.py` now restarts Nav2 via the lifecycle manager after `nav2_retry_after` (45 s, up to `nav2_max_retries`); this retry has not been triggered in later runs.
 - **Run time:** A full run with frontier mapping takes about 9-10 minutes of real time. For a short demonstration, use a saved map and start only navigation and mission.
 
-- **No confirmed full-system validation:** The source contains integrated launch and mission logic, but a successful complete autonomous run is not established by code inspection alone.
+- **Limited validation:** Complete autonomous runs were carried out six times in simulation (see *Tests and verification*); three secured all five exhibits. Results depend on marker detection and localisation.
 - **No threat detection:** The observed mission implementation ranks and approaches exhibits by configured values; it does not detect suspicious human activity.
 - **Cage feedback:** Cage commands are one-way and cages lack physical collision geometry, so a `secured` mission status is not proof of physical containment or successful movement.
 - **Live perception dependencies:** ArUco identification requires suitable camera topics, calibration, visibility, sufficient detections and working camera-to-map transforms. Unobserved markers cannot be prioritized.
