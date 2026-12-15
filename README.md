@@ -64,7 +64,7 @@ The project documentation and ROS packages target:
 - Python packages used by the nodes, including PyYAML, NumPy, OpenCV, `cv_bridge`, and TF2
 - `gnome-terminal` for the optional teleoperation terminal opened by the simulation launch file
 
-The declared ROS dependencies are in the four `package.xml` files. **TODO:** Verify that all required Ubuntu/ROS packages are covered by the installation procedure below on a fresh machine.
+The declared ROS dependencies are in the four `package.xml` files. The installation procedure below was not verified on a fresh machine.
 
 ## Installation and build
 
@@ -106,7 +106,7 @@ source /opt/ros/jazzy/setup.bash
 source ~/msrob_ws/install/setup.bash
 ```
 
-**TODO:** Test the entire installation and build process from a clean Ubuntu 24.04 environment; document any additional required system packages or manual fixes. The example workspace directory is a convention, not a hardcoded repository requirement.
+The build was tested on the development machines (Ubuntu 24.04, ROS 2 Jazzy), not on a clean installation. The example workspace directory is a convention, not a hardcoded repository requirement.
 
 ## Run the project
 
@@ -465,7 +465,7 @@ Perception testing also exposed errors not anticipated by the AI: architectural 
 
 ## Third-party 3D assets and credits
 
-The existing team documentation credits the following externally sourced models; source and license information should be verified before release.
+The team documentation credits the following externally sourced models. The licence variant of the two vases (stated as "CC 4.0") was not re-checked.
 
 | Asset | Credited author | Source | License stated in previous README | Adaptation |
 | --- | --- | --- | --- | --- |
