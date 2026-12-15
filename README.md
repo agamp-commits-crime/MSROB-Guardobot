@@ -151,7 +151,7 @@ Other launch parameters include `scout`, `sim`, `map`, `use_sim_time`, `initial_
 
 **Important:** The dummy configuration contains two fixed vase detections and does not represent the newly randomized exhibits. Use it for component tests, not as evidence of correct live camera detection or complete randomized-world integration.
 
-**TODO:** Confirm this exact command works from a freshly built workspace and record a successful full-mission run.
+The full runs reported under *Tests and verification* were started with Option F (`new_round.sh`: frontier mapping, then navigation and mission on the saved map); Option A was not re-run with the final code state.
 
 ### Option B — Simulation only
 
@@ -229,6 +229,8 @@ ros2 run teambot_bringup new_round.sh
 ```
 
 The script starts automatic mapping without restarting the museum, checks for a newly saved map, and then launches navigation using that map and saved pose. Optional environment variables include `NAV=0` (mapping only), `STRATEGY=waypoints`, `RVIZ=0` and `NAV_ARGS="..."`. Stop the previous navigation/localization process before beginning a new round. The script warns if the saved pose is more than 1 m from the start; navigation uses the saved pose and the map should be checked in RViz.
+
+The repository includes a saved map (`teambot_bringup/maps/museum_map.*`, created by frontier mapping) so that navigation and mission can be demonstrated without a new mapping run (see Option A and Option E).
 
 ## Museum randomization and exhibit values
 
@@ -394,7 +396,7 @@ The perception contributor reports deviations of 3, 8 and 7 cm for three referen
 
 These are **reported/documented tests**, not tests independently executed while preparing this README.
 
-**TODO:** Wenn du willst kurzer satz dass ein vollständiger Durhclauf funktiooniert hat.
+**End-to-end runs (navigation / mission, reported by Clemens Berger):** On 15 December 2026 the complete chain (frontier mapping, saved map and pose, delayed Nav2 start, scouting, value-ordered securing with `detour_limit:=2.0`) was run five times in Gazebo using Option F. Two runs secured all five exhibits and sent the corresponding cage commands. In two runs only four stands were confirmed, because one marker at exhibition place 2 was seen too rarely to be published (`min_detections: 3`); the mission continued with the recognised stands and the cage of the unrecognised stand stayed up. In one run the robot stopped making progress during the securing phase; the laser scan appeared misaligned in RViz, which suggests lost localisation (cause not confirmed). The delayed Nav2 start succeeded in all five runs. The new mapping recovery (retreat to a safe pose, Nav2 restart) was not triggered in these runs, so its effect is not demonstrated. A complete run takes roughly 9-10 minutes of real time including mapping (about 4-6.5 minutes for the mission part, depending on machine load).
 
 ## Known limitations
 
@@ -402,6 +404,10 @@ These are **reported/documented tests**, not tests independently executed while 
 - Lowered cages appear as approximately 1.05 m rings in live scans. The docking station is removed during mapping by default (`remove_dock:=false` retains it).
 - The map frame is tied to the spawn point; changing it requires revisiting the map, map fixes and mission/perception spawn offsets. SLAM Toolbox and AMCL must not publish `map` to `odom` simultaneously.
 - Delayed Nav2 startup can still proceed after a TF timeout and may fail despite recovery attempts.
+- **Marker at exhibition place 2 (perception):** In 2 of 5 end-to-end runs one stand at place 2 was seen too rarely (fewer than `min_detections` observations) and was therefore not secured; the mission continues with the recognised stands. Lowering `min_detections` to 2 might help but was not tested.
+- **Lost localisation / blocked robot:** In 1 of 3 recorded runs the robot stopped making progress during the securing phase; the scan was visibly misaligned in RViz. High CPU load (screen recording; the control loop dropped to about 8 Hz) is suspected, not confirmed. Re-setting the pose with *2D Pose Estimate* in RViz is the intended manual remedy.
+- **Nav2 startup during mapping:** In one run the Nav2 lifecycle startup hung during automatic mapping and the run was aborted. `mapping_tour.py` now restarts Nav2 via the lifecycle manager after `nav2_retry_after` (45 s, up to `nav2_max_retries`); this retry has not been triggered in later runs.
+- **Run time:** A full run with frontier mapping takes about 9-10 minutes of real time. For a short demonstration, use a saved map and start only navigation and mission.
 
 - **No confirmed full-system validation:** The source contains integrated launch and mission logic, but a successful complete autonomous run is not established by code inspection alone.
 - **No threat detection:** The observed mission implementation ranks and approaches exhibits by configured values; it does not detect suspicious human activity.
@@ -438,6 +444,8 @@ These are **reported/documented tests**, not tests independently executed while 
 
 Johannes identifies the mapping and localization launch files, tuned SLAM/AMCL parameters, frontier search extensions (morphological opening, BFS clearance, goal clearance and scoring, stalled-goal blacklist), map saving and correction scripts, new-round orchestration, initial-pose helper, mapping RViz configuration and offline simulator as his mapping contributions. The team reports comparing m-explore-ros2 without using it.
 
+Clemens Berger identifies the navigation wrapper (`navigation_node.py`), the `NavigationGoal` / `NavigationStatus` interfaces, the integrated `navigation.launch.py` (including the delayed Nav2 start), the Nav2 configuration adaptations, and the mission controller (scouting, value-ordered target selection, en-route detour, navigation retries, cage commands and timing log) as his contributions, together with the mapping robustness fixes in `mapping_tour.py` (log crash, Nav2 restart). Nav2, AMCL and the TurtleBot4 stack are reused.
+
 
 
 ## AI tool usage
@@ -449,7 +457,9 @@ The team reports the following development-time AI usage. The runtime ArUco dete
 | ChatGPT (OpenAI) | Museum / README contributor | Code assistance for world generation, cage movement and random spawns, explanations of Blender workflows, drafting and revising the README | Not separately documented. |
 | Claude (Anthropic) | Mapping / Johannes | Implementation and revising the mapping code, selecting and tuning SLAM Toolbox/AMCL parameters, debugging TF, layout re-randomization and column-pair map offsets, setup guides | Contributor reports running every change in Gazebo on Ubuntu, checking maps in RViz, offline exploration testing and team pull requests. |
 | Claude (Anthropic) | Perception | Drafting `aruco_detector.py`, debugging TF extrapolation errors (pending buffer and `tf_wait`) | Contributor reports simulation testing, deviations of 3, 8 and 7 cm, and equivalent results with OpenCV 4.6 and 5.0. |
-| TODO | Navigation / mission and any remaining contributors | Confirm actual AI use or explicitly state none, if applicable. | TODO |
+| Gemini (Google) | Navigation / mission (Clemens Berger) | Brief attempt at the very beginning of the navigation work. | Not helpful; no output was used. |
+| ChatGPT (OpenAI) | Navigation / mission (Clemens Berger) | Longer use for the first Nav2 navigation setup and troubleshooting. It did not solve the navigation problem; the conversation ended in repeated requests for more log data. | No ChatGPT output remains in the final code. |
+| Claude (Anthropic; Claude Pro, Sonnet 5.5) | Navigation / mission (Clemens Berger) | The logic and design decisions (scout-then-secure flow, value-ordered targets, en-route detour rule, which test runs to perform) came from the team and the contributor. Claude helped with the concrete implementation and revision of `navigation_node.py` and `mission_controller.py`, the delayed Nav2 start, log analysis and debugging, and the recovery fixes in `mapping_tour.py`. | Every change was run in the Gazebo simulation and evaluated from logs of complete runs (timings, secured objects, failures). Results are reported, not independently verified. |
 
 Perception testing also exposed errors not anticipated by the AI: architectural features such as an arch were falsely detected as IDs 16, 17 and 37. The contributor reports resolving these using the ID whitelist (0–9) and stricter detector parameters; IDs 17 and 37 were explicitly rejected in the reported test. Claude incorrectly attributed missing detections at two slots to z-fighting; the contributor identified insufficient lighting as the actual cause.
 
