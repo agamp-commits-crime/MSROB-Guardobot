@@ -29,6 +29,7 @@ import time
 from action_msgs.msg import GoalStatus
 from frontier_search import FrontierSearch
 from nav2_msgs.action import NavigateToPose
+from nav2_msgs.srv import ManageLifecycleNodes
 from nav_msgs.msg import OccupancyGrid
 import rclpy
 from rclpy.action import ActionClient
@@ -74,6 +75,8 @@ class MappingTour(Node):
         # Allgemein
         self.declare_parameter('return_to_start', True)
         self.declare_parameter('startup_timeout', 180.0)
+        self.declare_parameter('nav2_retry_after', 45.0)
+        self.declare_parameter('nav2_max_retries', 2)
         self.declare_parameter('settle_time', 3.0)
         self.declare_parameter('save_map', True)
         self.declare_parameter('map_name', 'museum_map')
@@ -92,6 +95,8 @@ class MappingTour(Node):
         self.create_subscription(OccupancyGrid, '/map', self.on_map, map_qos)
 
         self.nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
+        self.lm_client = self.create_client(
+            ManageLifecycleNodes, '/lifecycle_manager_navigation/manage_nodes')
         self.safe_poses = [(0.0, 0.0)]   # Posen, von denen aus Nav2 sicher weiterkam
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
@@ -106,7 +111,11 @@ class MappingTour(Node):
 
     def status(self, text, error=False):
         self.status_pub.publish(String(data=text))
-        (self.get_logger().error if error else self.get_logger().info)(f'[Status] {text}')
+        # info und error getrennt aufrufen: rclpy erlaubt pro Codezeile nur eine Severity
+        if error:
+            self.get_logger().error(f'[Status] {text}')
+        else:
+            self.get_logger().info(f'[Status] {text}')
 
     def wait(self, seconds):
         """Warten und dabei Callbacks (TF, Karte) weiter abarbeiten."""
@@ -136,6 +145,35 @@ class MappingTour(Node):
             rclpy.spin_once(self, timeout_sec=0.2)
             if self.tf_buffer.can_transform('map', 'base_link', Time()):
                 return True
+        return False
+
+    def lm_command(self, command, timeout):
+        """Lifecycle-Manager-Kommando senden (0 = STARTUP, 3 = RESET)."""
+        if not self.lm_client.wait_for_service(timeout_sec=5.0):
+            return False
+        fut = self.lm_client.call_async(ManageLifecycleNodes.Request(command=command))
+        end = time.monotonic() + timeout
+        while rclpy.ok() and not fut.done() and time.monotonic() < end:
+            rclpy.spin_once(self, timeout_sec=0.2)
+        return fut.done() and fut.result() is not None and fut.result().success
+
+    def wait_for_nav2(self, timeout):
+        """Auf Nav2 warten. Kommt es nicht hoch (verlorene change_state-Antwort beim
+        Start), wird es per RESET + STARTUP neu angestossen."""
+        end = time.monotonic() + timeout
+        retry_after = self.p('nav2_retry_after')
+        retries = 0
+        while rclpy.ok() and time.monotonic() < end:
+            left = max(end - time.monotonic(), 0.1)
+            if retries >= self.p('nav2_max_retries'):
+                return self.nav.wait_for_server(timeout_sec=left)
+            if self.nav.wait_for_server(timeout_sec=min(retry_after, left)):
+                return True
+            retries += 1
+            self.get_logger().warn(f'Nav2 nicht bereit, starte neu (Versuch {retries}) ...')
+            self.lm_command(3, 30.0)
+            ok = self.lm_command(0, 60.0)
+            self.get_logger().info(f'Nav2-Neustart: {"ok" if ok else "keine Bestaetigung"}')
         return False
 
     def robot_pose(self):
@@ -369,7 +407,7 @@ class MappingTour(Node):
         if not self.wait_for_slam(startup):
             self.status('MAP_FAILED: kein TF map -> base_link (läuft SLAM Toolbox?)', error=True)
             return False
-        if not self.nav.wait_for_server(timeout_sec=startup):
+        if not self.wait_for_nav2(startup):
             self.status('MAP_FAILED: Nav2 (navigate_to_pose) nicht erreichbar', error=True)
             return False
 

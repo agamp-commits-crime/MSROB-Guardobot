@@ -58,5 +58,7 @@ mapping_tour:
     # Ende der Runde
     return_to_start: true
     startup_timeout: 180.0    # s Warten auf SLAM und Nav2
+    nav2_retry_after: 45.0    # s, danach Nav2 per Lifecycle-Manager neu starten
+    nav2_max_retries: 2       # Anzahl Neustartversuche von Nav2
     settle_time: 3.0          # s Pause vor dem Speichern
     save_map: true
