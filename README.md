@@ -151,7 +151,7 @@ Other launch parameters include `scout`, `sim`, `map`, `use_sim_time`, `initial_
 
 **Important:** The dummy configuration contains two fixed vase detections and does not represent the newly randomized exhibits. Use it for component tests, not as evidence of correct live camera detection or complete randomized-world integration.
 
-The full runs reported under *Tests and verification* were started with Option F (`new_round.sh`: frontier mapping, then navigation and mission on the saved map); Option A was not re-run with the final code state.
+Five of the full runs reported under *Tests and verification* were started with Option F (`new_round.sh`: frontier mapping, then navigation and mission). One run used this Option A command with the saved map from the repository and secured all five exhibits.
 
 ### Option B — Simulation only
 
@@ -396,7 +396,7 @@ The perception contributor reports deviations of 3, 8 and 7 cm for three referen
 
 These are **reported/documented tests**, not tests independently executed while preparing this README.
 
-**End-to-end runs (navigation / mission, reported by Clemens Berger):** On 15 December 2026 the complete chain (frontier mapping, saved map and pose, delayed Nav2 start, scouting, value-ordered securing with `detour_limit:=2.0`) was run five times in Gazebo using Option F. Two runs secured all five exhibits and sent the corresponding cage commands. In two runs only four stands were confirmed, because one marker at exhibition place 2 was seen too rarely to be published (`min_detections: 3`); the mission continued with the recognised stands and the cage of the unrecognised stand stayed up. In one run the robot stopped making progress during the securing phase; the laser scan appeared misaligned in RViz, which suggests lost localisation (cause not confirmed). The delayed Nav2 start succeeded in all five runs. The new mapping recovery (retreat to a safe pose, Nav2 restart) was not triggered in these runs, so its effect is not demonstrated. A complete run takes roughly 9-10 minutes of real time including mapping (about 4-6.5 minutes for the mission part, depending on machine load).
+**End-to-end runs (navigation / mission, reported by Clemens Berger):** On 15 December 2026 the complete chain (frontier mapping, saved map and pose, delayed Nav2 start, scouting, value-ordered securing with `detour_limit:=2.0`) was run five times in Gazebo using Option F, and a sixth time with only the mission on the saved map (Option A, 304 s real time, no screen recording). Three runs secured all five exhibits and sent the corresponding cage commands. In two runs only four stands were confirmed, because one marker at exhibition place 2 was seen too rarely to be published (`min_detections: 3`); the mission continued with the recognised stands and the cage of the unrecognised stand stayed up. In one run the robot stopped making progress during the securing phase; the laser scan appeared misaligned in RViz, which suggests lost localisation (cause not confirmed). The delayed Nav2 start succeeded in all six runs. The new mapping recovery (retreat to a safe pose, Nav2 restart) was not triggered in these runs, so its effect is not demonstrated. A complete run takes roughly 9-10 minutes of real time including mapping (about 4-6.5 minutes for the mission part, depending on machine load).
 
 ## Known limitations
 
@@ -404,7 +404,7 @@ These are **reported/documented tests**, not tests independently executed while 
 - Lowered cages appear as approximately 1.05 m rings in live scans. The docking station is removed during mapping by default (`remove_dock:=false` retains it).
 - The map frame is tied to the spawn point; changing it requires revisiting the map, map fixes and mission/perception spawn offsets. SLAM Toolbox and AMCL must not publish `map` to `odom` simultaneously.
 - Delayed Nav2 startup can still proceed after a TF timeout and may fail despite recovery attempts.
-- **Marker at exhibition place 2 (perception):** In 2 of 5 end-to-end runs one stand at place 2 was seen too rarely (fewer than `min_detections` observations) and was therefore not secured; the mission continues with the recognised stands. Lowering `min_detections` to 2 might help but was not tested.
+- **Marker at exhibition place 2 (perception):** In 2 of 6 end-to-end runs one stand at place 2 was seen too rarely (fewer than `min_detections` observations) and was therefore not secured; the mission continues with the recognised stands. Lowering `min_detections` to 2 might help but was not tested.
 - **Lost localisation / blocked robot:** In 1 of 3 recorded runs the robot stopped making progress during the securing phase; the scan was visibly misaligned in RViz. High CPU load (screen recording; the control loop dropped to about 8 Hz) is suspected, not confirmed. Re-setting the pose with *2D Pose Estimate* in RViz is the intended manual remedy.
 - **Nav2 startup during mapping:** In one run the Nav2 lifecycle startup hung during automatic mapping and the run was aborted. `mapping_tour.py` now restarts Nav2 via the lifecycle manager after `nav2_retry_after` (45 s, up to `nav2_max_retries`); this retry has not been triggered in later runs.
 - **Run time:** A full run with frontier mapping takes about 9-10 minutes of real time. For a short demonstration, use a saved map and start only navigation and mission.
